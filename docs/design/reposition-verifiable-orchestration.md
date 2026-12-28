@@ -2,6 +2,7 @@
 
 > 状态：**adopted 2026-12-28** · 2026-12-28
 > 范围：只定方向、资产映射、缺口和剥离步骤；**本文不含代码改动**。
+> 实施规划：[`rebuild-plan-verifiable-orchestration.md`](rebuild-plan-verifiable-orchestration.md)（R0–R7）。
 > 前情：`docs/reference/focus-plan.md`（race 聚焦版）与 `docs/reference/positioning.md`（race 市场结论）已被本文取代（旧文档归档于 `docs/history/`）。
 
 ## 0. 一句话

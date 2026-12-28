@@ -93,6 +93,7 @@ Open gaps (from the reposition proposal):
 ## Related
 
 - [differentiation.md](differentiation.md) — how runoff differs from nearby tools
+- [rebuild-plan-verifiable-orchestration.md](../design/rebuild-plan-verifiable-orchestration.md) — phased rebuild plan (Verifier / EvidenceBundle / Acceptance / Rollback)
 - [orchestration-wiring.md](../architecture/orchestration-wiring.md) — wired vs reserved modules
 - [observability.md](../features/observability.md) — Observation layer, `loopAction`, events
 - [docs/history/](../history/) — archived race-era positioning docs
