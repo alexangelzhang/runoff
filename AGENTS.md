@@ -4,7 +4,7 @@ Instructions for AI coding agents (Cursor, Claude Code, Codex, etc.) working in 
 
 ## What this project is
 
-**runoff** is an MCP server that orchestrates multi-step LLM/agent workflows over a user repository. The host agent calls MCP tools; this repo implements pipeline execution, not the host UI.
+**runoff** is an MCP server that orchestrates multi-step LLM/agent workflows over a user repository. The host agent calls MCP tools; this repo implements pipeline execution, not the host UI. Positioning: **verifiable multi-agent orchestration substrate** — see [docs/reference/positioning.md](docs/reference/positioning.md); wired vs reserved modules: [docs/architecture/orchestration-wiring.md](docs/architecture/orchestration-wiring.md).
 
 - **Config-driven DAG:** `pipeline.config.json` defines steps, providers, dependencies, retries, routing, orchestration, runtime governance.
 - **Split runtime:** TypeScript owns orchestration, state, traces, governance; Python owns subprocess execution and git worktree isolation.

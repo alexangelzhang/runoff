@@ -74,7 +74,7 @@ The token cost ceiling is configurable: `orchestration.raceBudgetUSD` caps per-s
 
 ## Real-provider results
 
-Full narrative with diffs: [**race-showcase.md**](race-showcase.md)
+Full narrative with diffs: [**race-showcase.md**](../history/race-showcase.md) (archived race-era showcase)
 
 ### Summary across 6 real races (claude-code, opencode/DeepSeek, gemini-acp)
 

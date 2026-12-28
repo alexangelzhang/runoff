@@ -17,6 +17,12 @@ Optional **context gathering** across repo, CI, chat, and tickets can live in [M
 5. Host updates STATE.md / notifies human / schedules next tick
 ```
 
+> The runner already enforces loop control inside the run: the same
+> `evaluateLoopControl` policy that produces `observation.loopAction` is
+> evaluated at each round boundary (`no-progress` stops early as `max_rounds`;
+> `human-gate` ends as `awaiting_approval`). The host only decides whether to
+> schedule the next tick.
+
 ## Scaffold a loop-ready repo
 
 From the runoff checkout:
@@ -69,7 +75,7 @@ Full contract, templates, and anti-patterns: **[mfs-context-layer.md](mfs-contex
 1. Read STATE.md.
 2. Use mfs-find for watchlist-related context; cat evidence.
 3. Call runoff_run_pipeline with excerpt+URI prompt (see mfs-context-layer.md).
-4. Honor observation.loopAction; update STATE.md.
+4. Honor observation.loopAction (already enforced in-run); update STATE.md.
 ```
 
 Skip MFS for L1 / single-repo loops — `gh` + manual paste is enough.
@@ -94,7 +100,7 @@ Register runoff MCP (see [mcp-host-setup.md](mcp-host-setup.md)), then each tick
 1. `observation.status` — `approved` | `failed` | `awaiting_approval` | `awaiting_judge` | …
 2. `observation.nextHint` — what the host should do next
 3. `observation.coverageGaps` — missing evidence; do not auto-merge if non-empty
-4. `observation.loopAction` — `continue` | `stop_loop` | `escalate_human` (machine-readable loop control)
+4. `observation.loopAction` — `continue` | `stop_loop` | `escalate_human` (machine-readable loop control; the runner evaluates the same policy at round boundaries: `stop_loop` → `max_rounds`, `escalate_human` → `awaiting_approval`)
 5. `checkpointFile` / run id — for resume
 
 ### Pause / resume branches

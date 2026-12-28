@@ -1,3 +1,5 @@
+> **Archived (race era).** Kept for history. Current positioning: [../reference/positioning.md](../reference/positioning.md).
+
 # Race Mode: Real-World Examples
 
 > 6 races across real codebases. Real providers. Real design decisions.  
@@ -254,4 +256,4 @@ npx runoff run --prompt "your task" --work-dir /path/to/repo
 npx runoff race apply --session <id> --winner 0
 ```
 
-Full mechanics: [race-mode.md](../features/race-mode.md)
+Full mechanics: [race-mode.md](race-mode.md)

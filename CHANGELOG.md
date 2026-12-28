@@ -6,8 +6,14 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Orchestration maturity pass** — `PipelineRunStateStore` single write path + step-level checkpoint hook (`onStepOutcome`); enforced pipeline status transitions (`assertPipelineTransition`) with checkpoint→RunStore realign on resume; capability routing (`config.agents.capabilities`, `agents.<step>.fallback`); structured completion-contract verdict markers (`CONTRACT_PASS`/`CONTRACT_FAIL`/`CONTRACT_PARTIAL`) + `evaluateContractCoverage`; EventLog entry `schemaVersion`, `step_finished` outcome fields, `task_dispatched` / `task_completed` / `loop_control` events; replay reconstruction (`tasks`, `loopControls`) + `diffReplayedStepState`; generic loop control (`evaluateLoopControl`: `human-gate` / `terminal-status` / `approved` / `no-progress`) shared by `observation.loopAction` and the runner round boundary; opt-in event-driven dispatch (`orchestration.dispatch: "event-driven"`) with deterministic `taskId = runId:round:step` idempotency and `EventDrivenStepDispatcher`.
+- **Docs** — new [docs/reference/positioning.md](docs/reference/positioning.md) ([verifiable multi-agent orchestration substrate](docs/design/reposition-verifiable-orchestration.md)); new [docs/architecture/orchestration-wiring.md](docs/architecture/orchestration-wiring.md); race-era docs archived to [docs/history/](docs/history/).
+
 ### Changed
 
+- **Positioning** — README, docs index, `skill/SKILL.md`, `ROADMAP.md`, `differentiation.md`, `OPEN_SOURCE.md` and `package.json` describe runoff as a **verifiable multi-agent orchestration substrate**; race docs archived (race-era positioning no longer the product narrative).
 - **Project positioning** — README, differentiation, and OPEN_SOURCE docs describe runoff as a delivery harness + host-loop control plane (not race-only demo).
 - **Repo hygiene** — remove committed `.venv/`, `__pycache__/`, `data/sessions/` notes, and `.playwright-mcp/` logs from git; expand `.gitignore` and [docs/repo-root.md](docs/repo-root.md).
 

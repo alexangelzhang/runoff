@@ -4,16 +4,16 @@
 
 ## 定位（对外一句话）
 
-**Local harness control plane for observable, recoverable coding-agent pipelines** — config DAG, git worktree isolation, durable run control, schema-versioned Observation (`loopAction`, context/completion contracts), host-loop readiness (doctor/cost/init), optional provider race, local traces. **Not** a chat framework, scheduler, or context search engine.
+**Verifiable multi-agent orchestration substrate** — execution isolation → contract constraints → deterministic verification → structured evidence → recoverable, auditable run state: config DAG, context/completion contracts, Observation (`loopAction`, coverage gaps, claims, evidenceRefs), loop control, governance, local traces, durable run control plane. **Not** a chat framework, scheduler, or context search engine.
 
 | Layer | runoff | Typical alternative |
 |-------|--------|---------------------|
-| Delivery harness | `runoff_run_pipeline`, worktree, governance | LangGraph/CrewAI code graphs |
+| Execution + evidence substrate | `runoff_run_pipeline`, contracts, verification, worktree, governance | LangGraph/CrewAI code graphs |
 | Host loop | `STATE.md` + cron/Actions + read Observation | loop-engineering methodology |
 | Session memory | `~/.runoff/memory/` + optional Mem0/Zep | Mem0/Zep products |
 | Context plane (optional) | Host + `runoff_query_context` / MFS | MFS, manual paste |
 
-详见 [`differentiation.md`](reference/differentiation.md)（含 **AutoGen** 对比）、[`harness-vs-loop.md`](../guides/harness-vs-loop.md)。
+The improvement loop (`propose → evaluate → accept`) lives in the standalone `agent-evolution` project. Positioning: [`positioning.md`](positioning.md) · [`differentiation.md`](differentiation.md) · [`harness-vs-loop.md`](../guides/harness-vs-loop.md).
 
 ## 5 分钟体验（零 API Key）
 

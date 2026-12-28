@@ -1,3 +1,5 @@
+> **Archived (race era).** Kept for history. Current positioning: [../reference/positioning.md](../reference/positioning.md).
+
 # runoff 产品聚焦方案（focus plan）
 
 > 本文是 `positioning.md` 的执行版。`positioning.md` 完成了**市场分析**并得出结论：

@@ -1,7 +1,7 @@
 {
   "name": "runoff",
   "version": "3.0.0",
-  "description": "Multi-step code-change pipelines for coding agents — race mode, git worktree isolation, local traces",
+  "description": "Verifiable multi-agent orchestration substrate — contracts, deterministic verification, structured evidence, recoverable run state",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -15,7 +15,7 @@
     "ai-agent",
     "dag",
     "coding-agent",
-    "race-mode",
+    "verifiable",
     "anthropic"
   ],
   "homepage": "https://github.com/alexangelzhang/runoff#readme",

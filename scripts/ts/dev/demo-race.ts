@@ -88,7 +88,7 @@ async function main(): Promise<void> {
   }
 
   console.log(`\nTraces: ${join(getPipelineHomeDir(), "traces")}`);
-  console.log("Full docs: docs/features/race-mode.md");
+  console.log("Full docs: docs/history/race-mode.md");
 }
 
 main().catch((err) => {

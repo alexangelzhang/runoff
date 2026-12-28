@@ -3,7 +3,7 @@ import { defineConfig } from "vitepress";
 export default defineConfig({
   title: "runoff",
   description:
-    "Multi-step code-change pipelines for coding agents — race mode, git worktree isolation, local traces",
+    "Verifiable multi-agent orchestration substrate — contracts, deterministic verification, structured evidence, recoverable run state",
   base: "/runoff/",
   ignoreDeadLinks: true,
 
@@ -14,9 +14,8 @@ export default defineConfig({
 
     nav: [
       { text: "Guide", link: "/guides/getting-started-30min" },
-      { text: "Features", link: "/features/race-mode" },
       { text: "Architecture", link: "/architecture/structure" },
-      { text: "Reference", link: "/reference/differentiation" },
+      { text: "Reference", link: "/reference/positioning" },
       {
         text: "GitHub",
         link: "https://github.com/alexangelzhang/runoff",
@@ -38,7 +37,6 @@ export default defineConfig({
       {
         text: "Features",
         items: [
-          { text: "Race mode", link: "/features/race-mode" },
           { text: "Observability", link: "/features/observability" },
           { text: "Observability eval", link: "/features/observability-eval" },
           { text: "Pipeline hooks", link: "/architecture/pipeline-hooks-runtime" },
@@ -51,6 +49,7 @@ export default defineConfig({
         text: "Architecture",
         items: [
           { text: "Project structure", link: "/architecture/structure" },
+          { text: "Orchestration wiring", link: "/architecture/orchestration-wiring" },
           { text: "Execution layers", link: "/architecture/execution-layers" },
           { text: "Trace lifecycle", link: "/architecture/trace-lifecycle" },
           { text: "Governance config", link: "/architecture/governance-config" },
@@ -61,8 +60,8 @@ export default defineConfig({
       {
         text: "Reference",
         items: [
+          { text: "Positioning", link: "/reference/positioning" },
           { text: "Why runoff", link: "/reference/differentiation" },
-          { text: "Race showcase", link: "/reference/race-showcase" },
           { text: "Benchmarks", link: "/reference/benchmarks" },
           { text: "Benchmark data", link: "/reference/benchmarks-data" },
           { text: "Supported backends", link: "/reference/supported-backends" },

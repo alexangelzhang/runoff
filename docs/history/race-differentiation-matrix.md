@@ -1,3 +1,5 @@
+> **Archived (race era).** Kept for history. Current positioning: [../reference/positioning.md](../reference/positioning.md).
+
 # runoff 聚焦版竞品矩阵（race 原子）
 
 > 本文是 `differentiation.md` 的收敛版。旧版矩阵（strategic）列出了 6 个差异化 + 宽泛的 tier-1/tier-2 对比，但其中大多数维度（worktree、parallel、config、local trace）已被证明是 **table stakes**，列在矩阵里只会稀释唯一真正有区分度的那一列。

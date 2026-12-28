@@ -58,7 +58,7 @@ scripts/ts/ci/check-ipc-sync.ts — CI helper: TS/Python IPC constants must matc
 
 - Run all: `npm test` (`tests/**/*.test.ts`)
 - Run single: `npx tsx --test tests/unit/<name>.test.ts` (or `tests/e2e/`, `tests/federation/`, `tests/integration/`)
-- ~540 tests, smoke tests involve git worktree ops (~10s)
+- ~1000 tests, smoke tests involve git worktree ops (~10s)
 
 ## Common Tasks → Files
 

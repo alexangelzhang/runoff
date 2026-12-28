@@ -1,6 +1,6 @@
 ---
 name: dev-pipeline
-description: "runoff MCP v3 — multi-step code pipelines, traces, memory, dream, race mode, and agent graph"
+description: "runoff MCP v3 — verifiable multi-agent pipelines: contracts, observation, loop control, traces, memory, dream, agent graph"
 ---
 
 # Dev Pipeline Skill
@@ -21,8 +21,8 @@ What does the user want?
 ├─ Run / change code in a repo
 │   ├─ Full DAG (implement → review → retry)     → runoff_run_pipeline
 │   ├─ One step only                             → runoff_run_step
-│   ├─ Parallel providers + judge                → runoff_run_pipeline (mode: race)
-│   │       then pause                           → runoff_race_apply | runoff_race_abort
+│   ├─ Parallel candidates (optional primitive)  → runoff_run_pipeline → awaiting_judge
+│   │       then finalize                        → runoff_race_apply | runoff_race_abort
 │   └─ Resume after approval / checkpoint        → runoff_run_pipeline (sessionId + approvalDecision)
 │
 ├─ Understand or edit configuration
@@ -98,11 +98,15 @@ Harness maturity boundary: harness-evolution control-plane artifacts (datasets, 
 
 Non-JSON exceptions: `runoff_show_agent_graph` with `format=mermaid|html|editor|canvas` returns raw text/HTML (not JSON).
 
-Hosts must parse JSON body fields (`status`, `error`, `reason`, `cleanupErrors`) — **`isError` alone is not sufficient** for pipeline/step/race semantics.
+Hosts must parse JSON body fields (`status`, `error`, `reason`, `cleanupErrors`) — **`isError` alone is not sufficient** for pipeline/step/candidate semantics.
 
-Pipeline results may include `observation`, and completed steps may include `stepResults.<step>.observation`. These deterministic, schema-versioned work-memory summaries carry evidence, coverage gaps, next-action hints, and references back to `artifacts`, checkpoints, and traces. Use them for next-turn reasoning, then inspect artifacts/traces for complete audit material.
+Pipeline results may include `observation`, and completed steps may include `stepResults.<step>.observation`. These deterministic, schema-versioned work-memory summaries carry evidence, coverage gaps, `loopAction`, next-action hints, and references back to `artifacts`, checkpoints, and traces. Use them for next-turn reasoning, then inspect artifacts/traces for complete audit material.
 
-Host reading order after `runoff_run_pipeline`: parse JSON → inspect `observation.status` / `observation.nextHint` → inspect relevant `stepResults.<step>.observation` → open referenced `artifacts` or query traces when full evidence is needed. For `needs_clarification`, answer `scopePreflight.clarificationQuestions` and resume with the same `sessionId` plus explicit `scopePreflight` overrides. For `awaiting_judge`, follow `observation.nextHint` and then call `runoff_race_apply` or `runoff_race_abort`; for `awaiting_approval`, resume with `approvalDecision`.
+Host reading order after `runoff_run_pipeline`: parse JSON → inspect `observation.status` / `observation.nextHint` → inspect relevant `stepResults.<step>.observation` → open referenced `artifacts` or query traces when full evidence is needed. For `needs_clarification`, answer `scopePreflight.clarificationQuestions` and resume with the same `sessionId` plus explicit `scopePreflight` overrides. For `awaiting_judge`, follow `observation.nextHint` and then call `runoff_race_apply` or `runoff_race_abort` (candidate-parallel finalization); for `awaiting_approval`, resume with `approvalDecision`.
+
+Loop control runs inside the runner: before starting another round it evaluates the same policy that produces `observation.loopAction` (`human-gate` / `terminal-status` / `approved` / `no-progress`). A no-progress stop ends the run as `max_rounds`; a human gate ends as `awaiting_approval`. Hosts can still read `observation.loopAction` / `nextHint` to decide what to do next.
+
+Contract verdicts can carry structured markers: `CONTRACT_PASS: <id>`, `CONTRACT_FAIL: <id>: <why>`, `CONTRACT_PARTIAL: <id>: <why>`; coverage is surfaced in `stepResults.<step>.contractAssertionCoverage` and observation `coverageGaps`.
 
 ### Host resume explanation
 
@@ -129,26 +133,31 @@ Governance order: Policy → Guardrails → Approval. See [docs/architecture/gov
 
 ---
 
-## All MCP tools (16)
+## All MCP tools (18)
 
 | Tool                       | Purpose                                                          |
 | -------------------------- | ---------------------------------------------------------------- |
-| `runoff_run_pipeline`      | Full pipeline: DAG, retry, routing, cache, approval resume       |
+| `runoff_run_pipeline`      | Full pipeline: DAG, contracts, loop control, retry, routing, cache, approval resume |
 | `runoff_run_step`          | Single configured step                                           |
-| `runoff_query_runs`        | Harness control-plane status, approvals, resume hints            |
+| `runoff_query_runs`        | Control-plane status, approvals, resume hints, event cursor      |
+| `runoff_query_context`     | Optional MFS bridge: bounded search/cat + `contextRefs`          |
 | `runoff_show_config`       | Config, providers, routing, cache stats, memory/dreamify summary |
 | `runoff_show_agent_graph`  | AgentGraph export / patch / editor / canvas                      |
 | `runoff_query_traces`      | Trace query, postmortem, aggregates                              |
 | `runoff_score_trace`       | Persist trace score                                              |
 | `runoff_query_experiments` | Local A/B log                                                    |
-| *(agent-evolution)*        | Harness evolution control plane (split out; not a runoff tool)   |
 | `runoff_memory_status`     | Memory backend describe + optional probe                         |
 | `runoff_query_memory`      | `retrieveMerged` hybrid search                                   |
 | `runoff_dream_run`         | Offline Dream worker (A/B/C tracks)                              |
 | `runoff_dreamify_tune`     | Retrieval hyperparameter grid search                             |
 | `runoff_dream_export`      | Export memory jsonl                                              |
-| `runoff_race_apply`        | Apply winning race candidate to repo                             |
-| `runoff_race_abort`        | Abort race, cleanup workspaces                                   |
+| `runoff_race_apply`        | (candidate-parallel) apply the selected candidate to the repo    |
+| `runoff_race_abort`        | (candidate-parallel) abort, cleanup workspaces                   |
+| `runoff_race_judge`        | (candidate-parallel) rubric judge for candidates                 |
+| `runoff_query_picks`       | (candidate-parallel) recorded picks                              |
+
+Harness evolution (`propose → evaluate → accept`) lives in the standalone
+`agent-evolution` project — not a runoff tool.
 
 ---
 
@@ -156,19 +165,19 @@ Governance order: Policy → Guardrails → Approval. See [docs/architecture/gov
 
 ### Pipeline (default)
 
-Sequential / parallel stages per `pipeline.config.json`. Review step can trigger retry (`retry.maxRounds`).
+Sequential / parallel stages per `pipeline.config.json`. Review step can trigger retry (`retry.maxRounds`). The runner also evaluates loop control at round boundaries (same policy as `observation.loopAction`: `human-gate` / `terminal-status` / `approved` / `no-progress`), and dispatches steps directly by default or over the MessageBus when `orchestration.dispatch: "event-driven"`.
 
 ```
 runoff_run_pipeline(prompt: "...", workDir: "/abs/path/to/repo")
 ```
 
-### Race mode
+### Candidate-parallel (optional primitive)
 
-Multiple providers in parallel; pipeline pauses for judge; finalize with race tools.
+Configure a step provider as an array (`"implement": [["claude-code", "opencode"]]`); the pipeline pauses as `awaiting_judge` for selection and is finalized with the candidate tools.
 
 ```
-runoff_run_pipeline(prompt: "...", mode: "race")
-# after judge selects winner:
+runoff_run_pipeline(prompt: "...", workDir: "/abs/path/to/repo")
+# after awaiting_judge:
 runoff_race_apply(sessionId: "...")
 # or:
 runoff_race_abort(sessionId: "...")
@@ -176,9 +185,11 @@ runoff_race_abort(sessionId: "...")
 
 ---
 
-## Smart routing & cache
+## Smart routing, capabilities & cache
 
 - **Routing:** complexity → provider (`routing` rules in config).
+- **Capabilities:** `agents.<step>.capabilities` classify implement/review steps and drive routing; `agents.<step>.fallback` drives recovery on step failure.
+- **Contracts:** review steps may emit `CONTRACT_PASS:` / `CONTRACT_FAIL:` / `CONTRACT_PARTIAL:` markers; coverage surfaces in `contractAssertionCoverage`.
 - **Cache:** identical prompt + provider → cached response (TTL ~30min, LRU 64). Stats in `runoff_show_config`.
 
 ---
@@ -199,12 +210,14 @@ runoff_race_abort(sessionId: "...")
 
 - Call `runoff_run_step` for steps marked `builtin` in config (host-native agents).
 - Assume remote memory (Mem0/Zep) is read on the hot pipeline path — hooks use **local sync**; use `runoff_query_memory` for hybrid.
-- Skip `runoff_race_apply` / `runoff_race_abort` after race mode — workspaces stay open until finalized.
+- If a run pauses as `awaiting_judge` (candidate-parallel), finalize with `runoff_race_apply` / `runoff_race_abort` — workspaces stay open until finalized.
 
 ---
 
 ## Docs hub
 
 - [docs/README.md](../docs/README.md)
+- [docs/reference/positioning.md](../docs/reference/positioning.md) — what runoff is (verifiable multi-agent orchestration substrate)
+- [docs/architecture/orchestration-wiring.md](../docs/architecture/orchestration-wiring.md) — wired vs reserved modules
 - [docs/guides/getting-started-30min.md](../docs/guides/getting-started-30min.md)
 - [ROADMAP.md](../ROADMAP.md) · open items [issues/OPEN-BACKLOG.md](../issues/OPEN-BACKLOG.md)

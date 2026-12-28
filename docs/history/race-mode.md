@@ -1,3 +1,5 @@
+> **Archived (race era).** Kept for history. Current positioning: [../reference/positioning.md](../reference/positioning.md).
+
 # Race Mode: Running Multiple LLMs on the Same Task
 
 When you ask a single LLM to refactor a function, you get one answer. It might be good. It might miss an edge case. You have no way to know without reading it carefully yourself.

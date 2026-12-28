@@ -1,13 +1,14 @@
 # Documentation index
 
-> Last updated: 2026-05-26
+> Last updated: 2026-12-28
 
 ## Start here
 
 | Doc | Audience |
 |-----|----------|
+| [reference/positioning.md](reference/positioning.md) | What runoff is: verifiable multi-agent orchestration substrate |
 | [guides/getting-started-30min.md](guides/getting-started-30min.md) | First run → real repo |
-| [reference/differentiation.md](reference/differentiation.md) | Why runoff vs LangGraph / CrewAI / OpenHands |
+| [reference/differentiation.md](reference/differentiation.md) | How runoff differs from nearby tools |
 | [guides/coding-agent-backends.md](guides/coding-agent-backends.md) | Codex, Gemini, Claude Code, OpenCode |
 | [guides/testing.md](guides/testing.md) | `tests/unit`, `e2e`, `integration`, `federation` |
 
@@ -30,16 +31,15 @@
 
 - [structure.md](architecture/structure.md) — `src/` layout
 - [execution-layers.md](architecture/execution-layers.md) — TS / Python / IPC ownership
+- [orchestration-wiring.md](architecture/orchestration-wiring.md) — wired vs reserved orchestration modules (state store, loop control, event-driven dispatch)
 - [trace-lifecycle.md](architecture/trace-lifecycle.md)
 - [governance-config.md](architecture/governance-config.md)
 - [pipeline-hooks-runtime.md](architecture/pipeline-hooks-runtime.md)
-- [orchestration-wiring.md](architecture/orchestration-wiring.md) — wired vs reserved orchestration modules
 - [memory-layers.md](architecture/memory-layers.md) — session vs persistent vs Dream
 - [security-model.md](architecture/security-model.md)
 
 ### Features
 
-- [race-mode.md](features/race-mode.md) — running multiple LLMs on the same step, picking or merging the best result
 - [observability.md](features/observability.md) — Observation layer + traces · [observability-eval.md](features/observability-eval.md)
 - [memory-production.md](features/memory-production.md) · [memory-dream-roadmap.md](features/memory-dream-roadmap.md)
 - [dream.md](features/dream.md) · [dreamify.md](features/dreamify.md)
@@ -60,16 +60,21 @@
 
 ### Reference
 
+- [positioning.md](reference/positioning.md) — adopted 2026-12-28 (verifiable multi-agent orchestration substrate)
+- [differentiation.md](reference/differentiation.md)
 - [OPEN_SOURCE.md](reference/OPEN_SOURCE.md)
 - [benchmarks.md](reference/benchmarks.md) — why there's no SWE-bench number, and what is measurable
 - [industry-benchmark.md](reference/industry-benchmark.md) · [benchmark-pins.json](reference/benchmark-pins.json)
 - [supported-backends.md](reference/supported-backends.md)
 
-### Design & history
+### Design, research & history
 
+- [design/reposition-verifiable-orchestration.md](design/reposition-verifiable-orchestration.md) — adopted positioning + gap plan (Verifier / EvidenceBundle / replay)
+- [research/verifiability-rsi-market-2026-12.md](research/verifiability-rsi-market-2026-12.md) — market basis for the reposition
 - [design/pipeline-hooks-design.md](design/pipeline-hooks-design.md)
 - [design/prince-context-harness-lessons.md](design/prince-context-harness-lessons.md)
 - [history/roadmap-delivered-phases.md](history/roadmap-delivered-phases.md) — Phase 0–8 detail (archived)
+- [history/](history/) — archived race-era docs (race-mode, race-showcase, race-differentiation-matrix, focus-plan, positioning-race-2026-06)
 
 ### Repo root
 
@@ -82,4 +87,4 @@
 
 ## Product roadmap
 
-Executive summary: **[../ROADMAP.md](../ROADMAP.md)**. Open engineering items: **[../issues/OPEN-BACKLOG.md](../issues/OPEN-BACKLOG.md)**.
+Executive summary: **[../ROADMAP.md](../ROADMAP.md)**. Positioning: **[reference/positioning.md](reference/positioning.md)**. Open engineering items: **[../issues/OPEN-BACKLOG.md](../issues/OPEN-BACKLOG.md)**.

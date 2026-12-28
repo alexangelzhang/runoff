@@ -74,6 +74,7 @@ Each completed pipeline step now stores a deterministic `StepResult.observation`
 | `schemaVersion`              | Pins the observation contract for host parsing.                                             |
 | `action` / `purpose`         | Identifies the runtime event and why it is being returned to the host.                      |
 | `status` / `summary`         | Gives the next reasoning turn a short, stable outcome.                                      |
+| `loopAction` / `nextHint`    | Machine-readable next step from `evaluateLoopControl` (`continue` / `stop_loop` / `escalate_human`; rules `human-gate`, `terminal-status`, `approved`, `no-progress`) — the runner evaluates the same policy at each round boundary. |
 | `evidence`                   | Lists concrete fields such as provider, model, modified files, diff stat, reason, or error. |
 | `coverageGaps`               | Names missing or incomplete coverage without hiding the raw result.                         |
 | `typedCoverageGaps`          | Classifies gaps as `process`, `evidence`, or `draft` so reflection is not one bucket.        |
@@ -194,6 +195,30 @@ No resumePlanner fallback (中文):
 **Host conversation UX:** This section documents fields, surfaces, and read-model priority. For how MCP hosts should *explain* resumed runs to users (decision matrix, bilingual templates, anti-patterns, evidence drilldown), see **[Host resume UX](../guides/host-resume-ux.md)**.
 
 Trace postmortems and experiment eval reports surface `observationSummary` so offline review can compare what the host saw with the raw artifact/trace record. CLI run outcome hints also print claim evidence refs when `PipelineResult.observation.claims` is present.
+
+### Loop control & event-driven dispatch
+
+- **Loop control** — `src/orchestration/loop-control.ts` (`evaluateLoopControl`) is shared by
+  `PipelineObservation.loopAction` and the runner round boundary. Rule order:
+  `human-gate` (`awaiting_*` / `needs_clarification` → `escalate_human`),
+  `terminal-status` (`failed` / `aborted` / `max_rounds` → `stop_loop`),
+  `approved` (→ `continue`), `no-progress` (same `computeLoopFingerprint` as the
+  previous round → `stop_loop`), then `default-continue`. The runner stops early as
+  `max_rounds` on `stop_loop` and pauses as `awaiting_approval` on `escalate_human`;
+  decisions emit `loop_control` events (`rule`, `reason`, `round`).
+- **Event-driven dispatch** — with `orchestration.dispatch: "event-driven"`, ready steps
+  are dispatched through `EventDrivenStepDispatcher` over the `MessageBus`
+  (`task_delegation` → worker subscription → `result_report`). Task identity is
+  deterministic (`taskId = runId:round:step`), executions are at-most-once with cached
+  outcomes, and `task_dispatched` / `task_completed` events are written to the EventLog.
+  `replay.ts` reconstructs `tasks` and `loopControls` from the log. The default
+  `direct` path (`Promise.all`) is unchanged.
+- **Run state** — `PipelineRunStateStore` is the single write path; step outcomes are
+  checkpointed via `onStepOutcome`; `syncRunStoreFromPipeline` validates
+  `assertPipelineTransition` (and realigns a stale RunStore from the authoritative
+  checkpoint on resume).
+
+See [orchestration-wiring.md](../architecture/orchestration-wiring.md) for the full wired vs reserved map.
 
 ## Harness evolution control plane
 
