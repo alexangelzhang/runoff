@@ -6,11 +6,12 @@
 import {
   getProviderForStep,
   createProvider,
+  resolveCandidateEarlyTermination,
   type PipelineConfig,
 } from "../core/config.js";
 import { routeProvider } from "../routing/router.js";
 import { isProviderAvailable, recordProviderOutcome } from "../routing/provider-circuit.js";
-import { executeProviderRace, resolveRaceBudgetUSD } from "../runtime/race-execution.js";
+import { executeProviderRace, resolveRaceBudgetUSD } from "../runtime/candidates-execution.js";
 import { pickRetryProvider, type FailureReason } from "../routing/retry-strategy.js";
 import type { PipelineCostAccumulator } from "../routing/pricing.js";
 import { renderPrompt } from "../pipeline/prompt.js";
@@ -32,7 +33,7 @@ import {
 import { type Candidate, getCandidateContent } from "../core/candidate.js";
 import { parseVerdict } from "../core/verdict.js";
 import { createStepSpanId, type StepTrace } from "../observability/trace.js";
-import { saveRaceSession, type RaceSession } from "../runtime/race-registry.js";
+import { saveRaceSession, type RaceSession } from "../runtime/candidate-registry.js";
 import { logger } from "../core/logger.js";
 import {
   resolveProviderRaceWinner,
@@ -274,7 +275,7 @@ export async function executePipelineStep(
     ctx.raceBudgetUSD,
     config.runtime?.costBudgetUSD,
   );
-  const raceEarlyTermination = config.orchestration?.raceEarlyTermination !== false;
+  const raceEarlyTermination = resolveCandidateEarlyTermination(config) !== false;
   const useRaceEarlyTermination = raceEarlyTermination && !isAgentRace;
 
   const responses =

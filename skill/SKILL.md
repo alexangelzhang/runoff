@@ -22,7 +22,7 @@ What does the user want?
 │   ├─ Full DAG (implement → review → retry)     → runoff_run_pipeline
 │   ├─ One step only                             → runoff_run_step
 │   ├─ Parallel candidates (optional primitive)  → runoff_run_pipeline → awaiting_judge
-│   │       then finalize                        → runoff_race_apply | runoff_race_abort
+│   │       then finalize                        → runoff_candidate_select | runoff_candidate_abort
 │   └─ Resume after approval / checkpoint        → runoff_run_pipeline (sessionId + approvalDecision)
 │
 ├─ Understand or edit configuration
@@ -102,7 +102,7 @@ Hosts must parse JSON body fields (`status`, `error`, `reason`, `cleanupErrors`)
 
 Pipeline results may include `observation`, and completed steps may include `stepResults.<step>.observation`. These deterministic, schema-versioned work-memory summaries carry evidence, coverage gaps, `loopAction`, next-action hints, and references back to `artifacts`, checkpoints, and traces. Use them for next-turn reasoning, then inspect artifacts/traces for complete audit material.
 
-Host reading order after `runoff_run_pipeline`: parse JSON → inspect `observation.status` / `observation.nextHint` → inspect relevant `stepResults.<step>.observation` → open referenced `artifacts` or query traces when full evidence is needed. For `needs_clarification`, answer `scopePreflight.clarificationQuestions` and resume with the same `sessionId` plus explicit `scopePreflight` overrides. For `awaiting_judge`, follow `observation.nextHint` and then call `runoff_race_apply` or `runoff_race_abort` (candidate-parallel finalization); for `awaiting_approval`, resume with `approvalDecision`.
+Host reading order after `runoff_run_pipeline`: parse JSON → inspect `observation.status` / `observation.nextHint` → inspect relevant `stepResults.<step>.observation` → open referenced `artifacts` or query traces when full evidence is needed. For `needs_clarification`, answer `scopePreflight.clarificationQuestions` and resume with the same `sessionId` plus explicit `scopePreflight` overrides. For `awaiting_judge`, follow `observation.nextHint` and then call `runoff_candidate_select` or `runoff_candidate_abort` (candidate-parallel finalization; deprecated aliases `runoff_race_apply` / `runoff_race_abort`); for `awaiting_approval`, resume with `approvalDecision`.
 
 Loop control runs inside the runner: before starting another round it evaluates the same policy that produces `observation.loopAction` (`human-gate` / `terminal-status` / `approved` / `no-progress`). A no-progress stop ends the run as `max_rounds`; a human gate ends as `awaiting_approval`. Hosts can still read `observation.loopAction` / `nextHint` to decide what to do next.
 
@@ -151,10 +151,13 @@ Governance order: Policy → Guardrails → Approval. See [docs/architecture/gov
 | `runoff_dream_run`         | Offline Dream worker (A/B/C tracks)                              |
 | `runoff_dreamify_tune`     | Retrieval hyperparameter grid search                             |
 | `runoff_dream_export`      | Export memory jsonl                                              |
-| `runoff_race_apply`        | (candidate-parallel) apply the selected candidate to the repo    |
-| `runoff_race_abort`        | (candidate-parallel) abort, cleanup workspaces                   |
-| `runoff_race_judge`        | (candidate-parallel) rubric judge for candidates                 |
-| `runoff_query_picks`       | (candidate-parallel) recorded picks                              |
+| `runoff_candidate_select`  | (candidate-parallel) apply the selected candidate to the repo    |
+| `runoff_candidate_abort`   | (candidate-parallel) abort, cleanup workspaces                   |
+| `runoff_candidate_judge`   | (candidate-parallel) rubric judge for candidates                 |
+| `runoff_query_candidates`  | (candidate-parallel) recorded picks / win stats                  |
+
+> R6: the legacy names `runoff_race_apply` / `runoff_race_abort` / `runoff_race_judge` / `runoff_query_picks`
+> remain registered as deprecated aliases until the next major — see `docs/migration/candidate-tools.md`.
 
 Harness evolution (`propose → evaluate → accept`) lives in the standalone
 `agent-evolution` project — not a runoff tool.
@@ -178,9 +181,9 @@ Configure a step provider as an array (`"implement": [["claude-code", "opencode"
 ```
 runoff_run_pipeline(prompt: "...", workDir: "/abs/path/to/repo")
 # after awaiting_judge:
-runoff_race_apply(sessionId: "...")
+runoff_candidate_select(sessionId: "...")
 # or:
-runoff_race_abort(sessionId: "...")
+runoff_candidate_abort(sessionId: "...")
 ```
 
 ---
@@ -210,7 +213,7 @@ runoff_race_abort(sessionId: "...")
 
 - Call `runoff_run_step` for steps marked `builtin` in config (host-native agents).
 - Assume remote memory (Mem0/Zep) is read on the hot pipeline path — hooks use **local sync**; use `runoff_query_memory` for hybrid.
-- If a run pauses as `awaiting_judge` (candidate-parallel), finalize with `runoff_race_apply` / `runoff_race_abort` — workspaces stay open until finalized.
+- If a run pauses as `awaiting_judge` (candidate-parallel), finalize with `runoff_candidate_select` / `runoff_candidate_abort` — workspaces stay open until finalized.
 
 ---
 

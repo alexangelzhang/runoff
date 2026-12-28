@@ -50,7 +50,7 @@ test("runsList and runsShow format durable control-plane runs", () => {
     assert.match(list, /next=approve_or_reject/);
 
     const show = captureStdout(() => runsShow({ configPath, runId: "trace-one" }));
-    assert.match(show, /nextHint:\s+Choose a race winner/);
+    assert.match(show, /nextHint:\s+Choose a candidate with runoff_candidate_select/);
     assert.match(show, /eventCursor:\s+1/);
   } finally {
     if (oldHome !== undefined) process.env.RUNOFF_HOME = oldHome;

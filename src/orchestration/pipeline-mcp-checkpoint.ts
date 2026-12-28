@@ -27,10 +27,10 @@ export function getResumeStartRound(state: PipelineState): number {
   return state.status === "max_rounds" ? state.round + 1 : state.round;
 }
 
-export function cloneRaceCandidates(
-  raceCandidates: PipelineState["raceCandidates"],
-): PipelineState["raceCandidates"] {
-  return raceCandidates?.map((candidate) => ({ ...candidate }));
+export function cloneCandidateSnapshots(
+  candidateSnapshots: PipelineState["candidateSnapshots"],
+): PipelineState["candidateSnapshots"] {
+  return candidateSnapshots?.map((candidate) => ({ ...candidate }));
 }
 
 export function buildPipelineCheckpointState(args: {
@@ -48,8 +48,8 @@ export function buildPipelineCheckpointState(args: {
   stepTraces: StepTrace[];
   globalKnowledge: Record<string, string>;
   runtimePipeline: PipelineConfig["pipeline"];
-  pendingRaceTraceId?: string;
-  raceCandidates?: PipelineState["raceCandidates"];
+  pendingCandidateTraceId?: string;
+  candidateSnapshots?: PipelineState["candidateSnapshots"];
   workspace?: SessionWorkspace | null;
   scopePreflight?: ScopePreflightReport;
   resumeReusePlan?: ResumeReusePlanReport;
@@ -76,8 +76,8 @@ export function buildPipelineCheckpointState(args: {
     stepTraces,
     globalKnowledge,
     runtimePipeline,
-    pendingRaceTraceId,
-    raceCandidates,
+    pendingCandidateTraceId,
+    candidateSnapshots,
     workspace,
     scopePreflight,
     resumeReusePlan,
@@ -106,8 +106,8 @@ export function buildPipelineCheckpointState(args: {
     status,
     resume: resumeMetadata,
     dynamicPipeline: runtimePipeline,
-    pendingRaceTraceId,
-    raceCandidates: raceCandidates?.map((candidateInfo) => ({ ...candidateInfo })),
+    pendingCandidateTraceId,
+    candidateSnapshots: candidateSnapshots?.map((candidateInfo) => ({ ...candidateInfo })),
     scopePreflight,
     resumeReusePlan,
     ...(completionContract ? { completionContract } : {}),

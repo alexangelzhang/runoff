@@ -83,14 +83,14 @@ npm run pipeline:init -- --work-dir /path/to/repo --profile pr-babysitter
 npm run pipeline:doctor -- --config /path/to/repo/pipeline.config.json
 ```
 
-Profiles: `pr-babysitter` | `race-pr-babysitter` | `ci-sweeper` | `daily-triage` (scaffolds `AGENTS.md` + `STATE.md`). Hosting guide: [host-loop-cookbook.md](host-loop-cookbook.md).
+Profiles: `pr-babysitter` | `candidate-pr-babysitter` | `ci-sweeper` | `daily-triage` (scaffolds `AGENTS.md` + `STATE.md`). Hosting guide: [host-loop-cookbook.md](host-loop-cookbook.md).
 
 Loop Ready badge: `npm run runoff:doctor -- --config pipeline.config.json --badge`
 
 ### Phased rollout recipe
 
 1. **Week 1 (L1):** Host runs pipeline on schedule; spec = "triage only — update STATE, no repo writes." Use mock providers or read-only CLI.
-2. **Week 2 (L2):** Enable `fix` step with worktree isolation; governance `defer`; human merges via `runoff_race_apply` or git.
+2. **Week 2 (L2):** Enable `fix` step with worktree isolation; governance `defer`; human merges via `runoff_candidate_select` or git.
 3. **Week 3+ (L3):** Add `costBudgetUSD`, path-based `require-approval` rules, and `maxStepExecutionsPerStep` caps.
 
 ## Pattern: PR Babysitter
@@ -99,7 +99,7 @@ loop-engineering's [PR Babysitter](https://github.com/cobusgreyling/loop-enginee
 
 runoff template: [`examples/configs/pr-babysitter.config.json`](../../examples/configs/pr-babysitter.config.json)
 
-**Race variant (runoff moat):** [`race-pr-babysitter.config.json`](../../examples/configs/race-pr-babysitter.config.json) — `fix` step runs `fixer-a` vs `fixer-b`; pause at `awaiting_judge`; human calls `runoff_race_apply`.
+**Candidate-parallel variant (runoff moat):** [`candidate-pr-babysitter.config.json`](../../examples/configs/candidate-pr-babysitter.config.json) — `fix` step runs `fixer-a` vs `fixer-b`; pause at `awaiting_judge`; human calls `runoff_candidate_select`.
 
 | loop-engineering step | runoff step | Role (`harness-role.ts`) |
 |-----------------------|-------------|--------------------------|

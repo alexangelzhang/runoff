@@ -82,7 +82,7 @@ npm run demo
 - [x] `pipeline init` / `doctor` / `config validate` + `docs/guides/mock-to-real-cli.md`
 - [x] `pipeline runs list|show` CLI + `runoff_query_runs` MCP control-plane query
 - [x] Full config graphical editor (providers + DAG + retry + runtime) via `pipeline:config:edit`
-- [x] `pipeline race apply|abort` CLI + `runtime.raceFinalize: auto-pick`
+- [x] `pipeline race apply|abort` CLI + `runtime.candidateFinalize: auto-pick`
 - [x] Optional `.devcontainer` — [devcontainer.md](operations/devcontainer.md)
 
 ## 明确非目标

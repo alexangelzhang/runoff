@@ -11,7 +11,7 @@ Pre-release smoke **must pass** all case IDs (see `PRE_RELEASE_REQUIRED_CASE_IDS
 | `codex-standalone` | Codex agent-write implement + mock review |
 | `gemini-standalone` | Gemini agent-write implement + mock review |
 | `provider-race` | Codex + Gemini race → `awaiting_judge` (defer finalize) |
-| `provider-race-autopick` | Same race with `runtime.raceFinalize: auto-pick` → `approved` |
+| `provider-race-autopick` | Same race with `runtime.candidateFinalize: auto-pick` → `approved` |
 
 | Backend | Smoke profile | Last pre-release pass | Notes |
 |---------|---------------|----------------------|--------|

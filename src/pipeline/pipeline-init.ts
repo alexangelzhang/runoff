@@ -16,9 +16,16 @@ export type InitProfile =
   | "refactor"
   | "cli-detected"
   | "pr-babysitter"
+  | "candidate-pr-babysitter"
+  /** @deprecated R6 alias of `candidate-pr-babysitter` (docs/migration/candidate-tools.md). */
   | "race-pr-babysitter"
   | "ci-sweeper"
   | "daily-triage";
+
+/** R6: normalize deprecated profile aliases to their candidate-era names. */
+export function normalizeInitProfile(profile: InitProfile): InitProfile {
+  return profile === "race-pr-babysitter" ? "candidate-pr-babysitter" : profile;
+}
 
 const PROFILE_FILES: Record<Exclude<InitProfile, "cli-detected">, string> = {
   mock: "quickstart.config.json",
@@ -26,13 +33,15 @@ const PROFILE_FILES: Record<Exclude<InitProfile, "cli-detected">, string> = {
   bugfix: "bugfix.config.json",
   refactor: "refactor.config.json",
   "pr-babysitter": "pr-babysitter.config.json",
-  "race-pr-babysitter": "race-pr-babysitter.config.json",
+  "candidate-pr-babysitter": "candidate-pr-babysitter.config.json",
+  "race-pr-babysitter": "candidate-pr-babysitter.config.json",
   "ci-sweeper": "ci-sweeper.config.json",
   "daily-triage": "daily-triage.config.json",
 };
 
 const LOOP_PROFILES = new Set<InitProfile>([
   "pr-babysitter",
+  "candidate-pr-babysitter",
   "race-pr-babysitter",
   "ci-sweeper",
   "daily-triage",
@@ -69,13 +78,14 @@ function loopProfileGuide(profile: InitProfile): LoopProfileGuide | null {
           "Exit early when the PR watchlist is empty",
         ],
       };
+    case "candidate-pr-babysitter":
     case "race-pr-babysitter":
       return {
-        pattern: "PR Babysitter (provider race on fix)",
-        level: "L2 + human judge — two fixers race, runoff_race_apply picks winner",
+        pattern: "PR Babysitter (parallel candidates on fix)",
+        level: "L2 + human judge — two fixers race, runoff_candidate_select picks winner",
         cadence: "every 5–15 minutes during active review",
         nonGoals: [
-          "Do not auto-pick race winner — use runoff_race_apply after human review",
+          "Do not auto-pick candidate winner — use runoff_candidate_select after human review",
           "Do not auto-merge without human approval",
           "Exit early when the PR watchlist is empty",
         ],
@@ -232,6 +242,7 @@ function writeLoopScaffold(workDir: string, profile: InitProfile): string[] {
 }
 
 export function pipelineInit(workDir: string, profile: InitProfile): InitResult {
+  profile = normalizeInitProfile(profile);
   const dir = resolve(workDir);
   mkdirSync(dir, { recursive: true });
   const configPath = join(dir, "pipeline.config.json");

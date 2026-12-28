@@ -14,7 +14,7 @@ import {
   getRaceSession,
   type RaceCandidateSnapshot,
   type RaceSession,
-} from "./race-registry.js";
+} from "./candidate-registry.js";
 import { SessionWorkspace } from "./workspace.js";
 import { getPipelineMemory } from "../memory/pipeline-memory.js";
 import { runDreamifyTune } from "../dreamify/dreamify-tuner.js";
@@ -209,8 +209,8 @@ async function updateCheckpointAfterRaceDecision(
     approved: status === "approved",
     status,
     timestamp: new Date().toISOString(),
-    pendingRaceTraceId: undefined,
-    raceCandidates: undefined,
+    pendingCandidateTraceId: undefined,
+    candidateSnapshots: undefined,
     ...(workspaceCleared
       ? {
           workspacePath: undefined,
@@ -240,8 +240,8 @@ async function clearRaceCheckpointAfterApplyFailure(session: RaceSession): Promi
 
   const saved = await saveCheckpoint(session.sessionId, {
     ...checkpoint,
-    pendingRaceTraceId: undefined,
-    raceCandidates: undefined,
+    pendingCandidateTraceId: undefined,
+    candidateSnapshots: undefined,
     timestamp: new Date().toISOString(),
   });
   if (!saved) {
@@ -298,12 +298,12 @@ export async function resolveRaceTraceId(opts: {
   if (opts.traceId?.trim()) return opts.traceId.trim();
   if (opts.sessionId?.trim()) {
     const checkpoint = await loadCheckpoint(opts.sessionId.trim());
-    if (!checkpoint?.pendingRaceTraceId) {
+    if (!checkpoint?.pendingCandidateTraceId) {
       throw new Error(
-        `Checkpoint ${opts.sessionId} has no pendingRaceTraceId (not awaiting judge or already finalized)`,
+        `Checkpoint ${opts.sessionId} has no pendingCandidateTraceId (not awaiting judge or already finalized)`,
       );
     }
-    return checkpoint.pendingRaceTraceId;
+    return checkpoint.pendingCandidateTraceId;
   }
   throw new Error("Provide traceId or sessionId");
 }
@@ -379,7 +379,7 @@ export async function applyRaceSession(traceId: string, winnerIndex: number): Pr
       cleanupErrors.push(...(await clearRaceCheckpointAfterApplyFailure(session)));
       deleteRaceSession(traceId);
       throw new Error(
-        `Race winner applied to repo but trace persist failed for ${traceId}; repo may contain winner changes — do not call runoff_race_apply again`,
+        `Candidate winner applied to repo but trace persist failed for ${traceId}; repo may contain winner changes — do not call runoff_candidate_select again`,
       );
     }
 

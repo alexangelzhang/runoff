@@ -75,11 +75,15 @@ export type OrchestrationConfig = {
   raceBudgetUSD?: number;
   /** Phase 5.4: abort losing racers after the first viable winner (default true). */
   raceEarlyTermination?: boolean;
+  /** R6: renamed from raceBudgetUSD — preferred name (old name still accepted, deprecated). */
+  candidateBudgetUSD?: number;
+  /** R6: renamed from raceEarlyTermination — preferred name (old name still accepted, deprecated). */
+  candidateEarlyTermination?: boolean;
   /** Phase 7.3: expose agents as orchestrator-callable tools (registry built at run start). */
   useAgentTools?: boolean;
   /** Phase 8: provider name for external LLM planner (llm-driven mode). */
   plannerProvider?: string;
-  /** Provider name to use as rubric judge in runoff_race_judge (must not be a race candidate). */
+  /** Provider name to use as rubric judge in runoff_candidate_judge (must not be a candidate). */
   judgeProvider?: string;
   /** Agent-read provider name for repo context collection before rubric generation. */
   contextProvider?: string;
@@ -189,10 +193,12 @@ export type PipelineRuntimeConfig = {
   /** Phase 8.3.11: persist structured prompts per step (default on; `LLM_PROMPT_VERSIONS=0` disables). */
   promptVersionStore?: boolean;
   /**
-   * Agent provider race: `defer` pauses for runoff_race_apply (default).
+   * Agent provider candidates: `defer` pauses for runoff_candidate_select (default).
    * `auto-pick` applies resolveProviderRaceWinner choice immediately.
    */
   raceFinalize?: "defer" | "auto-pick";
+  /** R6: renamed from raceFinalize — preferred name (old name still accepted, deprecated). */
+  candidateFinalize?: "defer" | "auto-pick";
   /** P2: scope preflight before pipeline execution. */
   scopePreflight?: {
     enabled?: boolean;
@@ -416,4 +422,17 @@ function sortKeys(value: unknown): unknown {
 export function calculateConfigHash(config: unknown): string {
   const content = JSON.stringify(sortKeys(config));
   return createHash("sha256").update(content).digest("hex").slice(0, 16);
+}
+
+/** R6: candidate-parallel config with deprecated `race*` aliases (docs/migration/candidate-tools.md). */
+export function resolveCandidateBudgetUSD(config: PipelineConfig): number | undefined {
+  return config.orchestration?.candidateBudgetUSD ?? config.orchestration?.raceBudgetUSD;
+}
+
+export function resolveCandidateEarlyTermination(config: PipelineConfig): boolean | undefined {
+  return config.orchestration?.candidateEarlyTermination ?? config.orchestration?.raceEarlyTermination;
+}
+
+export function resolveCandidateFinalize(config: PipelineConfig): "defer" | "auto-pick" | undefined {
+  return config.runtime?.candidateFinalize ?? config.runtime?.raceFinalize;
 }

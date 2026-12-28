@@ -19,7 +19,7 @@ import { resumeRunAfterApproval } from "./run-control.js";
 import { applyHumanAcceptanceDecision, isAcceptanceParkedOutcome } from "../verification/acceptance.js";
 import { emitDeferredApprovalResolved } from "./approval-audit.js";
 import {
-  cloneRaceCandidates,
+  cloneCandidateSnapshots,
   getLatestCandidate,
   getResumeStartRound,
 } from "./pipeline-mcp-checkpoint.js";
@@ -36,8 +36,8 @@ export type LoadedPipelineResumeState = {
   startRound: number;
   stepTraces: StepTrace[];
   globalKnowledge: Record<string, string>;
-  pendingRaceTraceId: string | undefined;
-  raceCandidates: PipelineState["raceCandidates"];
+  pendingCandidateTraceId: string | undefined;
+  candidateSnapshots: PipelineState["candidateSnapshots"];
   skipPlanApproval: boolean;
   /** Set when approval resume fails and the run should return immediately. */
   earlyResult?: PipelineResult;
@@ -72,8 +72,8 @@ export async function loadPipelineResumeState(args: {
   let startRound = 1;
   let stepTraces: StepTrace[] = [];
   let globalKnowledge: Record<string, string> = {};
-  let pendingRaceTraceId: string | undefined;
-  let raceCandidates: PipelineState["raceCandidates"];
+  let pendingCandidateTraceId: string | undefined;
+  let candidateSnapshots: PipelineState["candidateSnapshots"];
   let resumedState: PipelineState | null = null;
   let skipPlanApproval = false;
   let earlyResult: PipelineResult | undefined;
@@ -89,8 +89,8 @@ export async function loadPipelineResumeState(args: {
       startRound,
       stepTraces,
       globalKnowledge,
-      pendingRaceTraceId,
-      raceCandidates,
+      pendingCandidateTraceId,
+      candidateSnapshots,
       skipPlanApproval,
     };
   }
@@ -107,8 +107,8 @@ export async function loadPipelineResumeState(args: {
       startRound,
       stepTraces,
       globalKnowledge,
-      pendingRaceTraceId,
-      raceCandidates,
+      pendingCandidateTraceId,
+      candidateSnapshots,
       skipPlanApproval,
     };
   }
@@ -201,8 +201,8 @@ export async function loadPipelineResumeState(args: {
     startRound = getResumeStartRound(resumedState);
     stepTraces = resumedState.stepTraces || [];
     globalKnowledge = resumedState.globalKnowledge || {};
-    pendingRaceTraceId = resumedState.pendingRaceTraceId;
-    raceCandidates = cloneRaceCandidates(resumedState.raceCandidates);
+    pendingCandidateTraceId = resumedState.pendingCandidateTraceId;
+    candidateSnapshots = cloneCandidateSnapshots(resumedState.candidateSnapshots);
     if (resumedState.dynamicPipeline) {
       Object.assign(runtimeConfig.pipeline, resumedState.dynamicPipeline);
     }
@@ -218,8 +218,8 @@ export async function loadPipelineResumeState(args: {
     startRound,
     stepTraces,
     globalKnowledge,
-    pendingRaceTraceId,
-    raceCandidates,
+    pendingCandidateTraceId,
+    candidateSnapshots,
     skipPlanApproval,
     earlyResult,
   };

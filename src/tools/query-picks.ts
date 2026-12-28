@@ -1,8 +1,8 @@
 /**
- * runoff_query_picks — Query race pick history from ~/.runoff/picks/picks.jsonl.
+ * runoff_query_candidates — Query candidate pick history from ~/.runoff/picks/picks.jsonl.
  *
  * Returns per-provider win statistics and recent pick entries, so users can
- * verify what the system has learned from their race decisions.
+ * verify what the system has learned from their candidate decisions.
  */
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -54,14 +54,17 @@ function buildStats(picks: PickEntry[]): Record<string, { wins: number; races: n
   );
 }
 
+const PICKS_DESCRIPTION = [
+  "Query candidate pick history (~/.runoff/picks/picks.jsonl).",
+  "Returns provider win statistics and recent picks so you can verify what the system",
+  "learned from your candidate decisions. Use format='stats' for win rates, 'entries' for raw picks.",
+].join(" ");
+
 export function register(server: McpServer) {
+  const registerAs = (name: string, description: string) => {
   server.tool(
-    "runoff_query_picks",
-    [
-      "Query race pick history (~/.runoff/picks/picks.jsonl).",
-      "Returns provider win statistics and recent picks so you can verify what the system",
-      "learned from your race decisions. Use format='stats' for win rates, 'entries' for raw picks.",
-    ].join(" "),
+    name,
+    description,
     {
       format: z
         .enum(["stats", "entries", "both"])
@@ -107,5 +110,11 @@ export function register(server: McpServer) {
         return mcpErrorFrom("query-picks error", err);
       }
     },
+  );
+  };
+  registerAs("runoff_query_candidates", PICKS_DESCRIPTION);
+  registerAs(
+    "runoff_query_picks",
+    `[deprecated — use runoff_query_candidates] ${PICKS_DESCRIPTION}`,
   );
 }

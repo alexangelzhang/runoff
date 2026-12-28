@@ -21,9 +21,9 @@
 
 ## Provider race
 
-| `runtime.raceFinalize` | Behavior |
+| `runtime.candidateFinalize` | Behavior |
 |------------------------|----------|
-| `defer` (default) | Pipeline pauses at `awaiting_judge`; finalize with `npm run runoff:race:apply` or MCP `runoff_race_apply` |
+| `defer` (default) | Pipeline pauses at `awaiting_judge`; finalize with `npm run runoff:race:apply` or MCP `runoff_candidate_select` |
 | `auto-pick` | Applies `resolveProviderRaceWinner` choice immediately (CI / experiments) |
 
 ```bash
@@ -31,7 +31,7 @@ npm run runoff:race:apply -- --session <checkpointId> --winner 0
 npm run runoff:race:abort -- --trace-id <traceId> --reason "reject all"
 ```
 
-Set in the config editor **Runtime** tab or JSON: `"runtime": { "raceFinalize": "auto-pick" }`.
+Set in the config editor **Runtime** tab or JSON: `"runtime": { "candidateFinalize": "auto-pick" }` (legacy alias `raceFinalize` still accepted).
 
 ## MCP
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { executeProviderRace, resolveRaceBudgetUSD } from "../../src/runtime/race-execution.ts";
+import { executeProviderRace, resolveRaceBudgetUSD } from "../../src/runtime/candidates-execution.ts";
 import type { LLMProvider, LLMRequest, LLMResponse } from "../../src/providers/types.ts";
 
 function delay(ms: number, signal?: AbortSignal): Promise<void> {

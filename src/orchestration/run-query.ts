@@ -42,7 +42,7 @@ export interface RunQueryResult {
 export function runNextAction(run: RunState): { action: RunNextAction; hint: string } {
   const pipelineStatus = typeof run.metadata?.pipelineStatus === "string" ? run.metadata.pipelineStatus : undefined;
   if (pipelineStatus === "awaiting_judge") {
-    return { action: "approve_or_reject", hint: "Choose a race winner with runoff_race_apply or abort with runoff_race_abort." };
+    return { action: "approve_or_reject", hint: "Choose a candidate with runoff_candidate_select or abort with runoff_candidate_abort." };
   }
   if (pipelineStatus === "awaiting_plan_approval" || pipelineStatus === "awaiting_approval") {
     return { action: "approve_or_reject", hint: "Resume with runoff_run_pipeline and approvalDecision approve or reject." };

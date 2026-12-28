@@ -8,6 +8,7 @@ import {
 } from "./a2a-config-types.js";
 import type { PipelineConfig } from "./config.js";
 import { LLM_VERIFIER_TYPES, VERIFIER_TYPES } from "./config.js";
+import { logger } from "./logger.js";
 
 function validateProviders(providers: Record<string, unknown>): void {
   for (const [name, raw] of Object.entries(providers)) {
@@ -111,6 +112,27 @@ function validateOrchestration(orch: Record<string, unknown>): void {
   }
   if (orch.raceEarlyTermination !== undefined && typeof orch.raceEarlyTermination !== "boolean") {
     throw new Error("orchestration.raceEarlyTermination must be a boolean");
+  }
+  if (
+    orch.candidateBudgetUSD !== undefined &&
+    (typeof orch.candidateBudgetUSD !== "number" || orch.candidateBudgetUSD <= 0)
+  ) {
+    throw new Error("orchestration.candidateBudgetUSD must be a positive number");
+  }
+  if (
+    orch.candidateEarlyTermination !== undefined &&
+    typeof orch.candidateEarlyTermination !== "boolean"
+  ) {
+    throw new Error("orchestration.candidateEarlyTermination must be a boolean");
+  }
+  if (orch.raceBudgetUSD !== undefined && orch.candidateBudgetUSD === undefined) {
+    logger.warn("config", "orchestration.raceBudgetUSD is deprecated — use orchestration.candidateBudgetUSD");
+  }
+  if (orch.raceEarlyTermination !== undefined && orch.candidateEarlyTermination === undefined) {
+    logger.warn(
+      "config",
+      "orchestration.raceEarlyTermination is deprecated — use orchestration.candidateEarlyTermination",
+    );
   }
   if (orch.useAgentTools !== undefined && typeof orch.useAgentTools !== "boolean") {
     throw new Error("orchestration.useAgentTools must be a boolean");
@@ -236,6 +258,16 @@ function validateRuntime(runtime: Record<string, unknown>): void {
     runtime.raceFinalize !== "auto-pick"
   ) {
     throw new Error('runtime.raceFinalize must be "defer" or "auto-pick"');
+  }
+  if (
+    runtime.candidateFinalize !== undefined &&
+    runtime.candidateFinalize !== "defer" &&
+    runtime.candidateFinalize !== "auto-pick"
+  ) {
+    throw new Error('runtime.candidateFinalize must be "defer" or "auto-pick"');
+  }
+  if (runtime.raceFinalize !== undefined && runtime.candidateFinalize === undefined) {
+    logger.warn("config", "runtime.raceFinalize is deprecated — use runtime.candidateFinalize");
   }
   if (runtime.scopePreflight !== undefined) {
     const sp = runtime.scopePreflight as Record<string, unknown>;

@@ -18,7 +18,7 @@ test("pipelineConfigToEditorHtml includes C2 tabs and save", () => {
   assert.match(html, /panelProviders/);
   assert.match(html, /panelPipeline/);
   assert.match(html, /panelAdvanced/);
-  assert.match(html, /raceFinalize/);
+  assert.match(html, /candidateFinalize/);
   assert.match(html, /saveToConfig/);
   assert.match(html, /__lpConfigEditorInit/);
   assert.doesNotMatch(html, /innerHTML/);

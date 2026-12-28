@@ -23,7 +23,7 @@ import {
 import type { Candidate } from "../core/candidate.js";
 import type { FailureReason } from "../routing/retry-strategy.js";
 import type { StepTrace } from "../observability/trace.js";
-import type { RaceCandidateSnapshot } from "../runtime/race-registry.js";
+import type { RaceCandidateSnapshot } from "../runtime/candidate-registry.js";
 import type { AgentId } from "./multi-agent-types.js";
 import type { LastRecovery } from "./round-control.js";
 import { SharedContext } from "./shared-context.js";
@@ -43,8 +43,8 @@ export type MutablePipelineRunState = {
   stepFailureCounts?: Record<string, number>;
   /** Next-round agent identity overrides from fallback / retry withAgent. */
   pendingAgentOverrides?: Record<string, AgentId>;
-  pendingRaceTraceId?: string;
-  raceCandidates?: RaceCandidateSnapshot[];
+  pendingCandidateTraceId?: string;
+  candidateSnapshots?: RaceCandidateSnapshot[];
   /** Resume planner report applied at DAG-loop start. */
   resumeReusePlan?: ResumeReusePlanReport;
   /** Parallel-stage branch/merge (Phase 7.4); recreated each round. */
@@ -132,21 +132,21 @@ export class PipelineRunStateStore {
     }
   }
 
-  /** Round start: fresh shared-context branches, cleared race/judge leftovers. */
+  /** Round start: fresh shared-context branches, cleared candidate/judge leftovers. */
   beginRound(): void {
-    this.state.pendingRaceTraceId = undefined;
-    this.state.raceCandidates = undefined;
+    this.state.pendingCandidateTraceId = undefined;
+    this.state.candidateSnapshots = undefined;
     this.state.sharedContext = new SharedContext();
   }
 
-  setRaceState(pendingRaceTraceId: string | undefined, raceCandidates: RaceCandidateSnapshot[] | undefined): void {
-    this.state.pendingRaceTraceId = pendingRaceTraceId;
-    this.state.raceCandidates = raceCandidates;
+  setCandidateState(pendingCandidateTraceId: string | undefined, candidateSnapshots: RaceCandidateSnapshot[] | undefined): void {
+    this.state.pendingCandidateTraceId = pendingCandidateTraceId;
+    this.state.candidateSnapshots = candidateSnapshots;
   }
 
-  clearRaceState(): void {
-    this.state.pendingRaceTraceId = undefined;
-    this.state.raceCandidates = undefined;
+  clearCandidateState(): void {
+    this.state.pendingCandidateTraceId = undefined;
+    this.state.candidateSnapshots = undefined;
   }
 
   // --- Step-level writes ---

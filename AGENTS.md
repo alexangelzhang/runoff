@@ -66,7 +66,7 @@ Host MCP client
 | `runoff_dream_run`                        | `src/tools/dream-run.ts`         |
 | `runoff_dreamify_tune`                    | `src/tools/dreamify-tune.ts`     |
 | `runoff_dream_export`                     | `src/tools/dream-export.ts`      |
-| `runoff_race_apply` / `runoff_race_abort` | `src/tools/race.ts`              |
+| `runoff_candidate_select` / `runoff_candidate_abort` (deprecated: `runoff_race_apply` / `runoff_race_abort`) | `src/tools/race.ts` |
 
 **MCP response contract:** success and error bodies are JSON in `content[0].text`. Errors use `{ "error", "prefix" }` with `isError: true`. Pipeline/race/step semantics live in JSON fields (`status`, `reason`, `cleanupErrors`) — do not rely on `isError` alone. See `skill/SKILL.md` §MCP response contract.
 

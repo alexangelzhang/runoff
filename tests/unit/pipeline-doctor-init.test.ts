@@ -65,8 +65,8 @@ test("pr-babysitter example scores L2+ loop readiness", () => {
   assert.equal(doctor.loopReadiness?.level, report.level);
 });
 
-test("race-pr-babysitter config validates and scores L2+", () => {
-  const configPath = join(getRepoRoot(), "examples", "configs", "race-pr-babysitter.config.json");
+test("candidate-pr-babysitter config validates and scores L2+", () => {
+  const configPath = join(getRepoRoot(), "examples", "configs", "candidate-pr-babysitter.config.json");
   const config = loadConfigFromPath(configPath);
   const fixStep = config.pipeline.fix;
   assert.ok(Array.isArray(fixStep?.[0]));

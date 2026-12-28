@@ -1,5 +1,11 @@
 import type { PipelineConfig } from "../core/config.js";
-import { getDagStages, clearDagStagesCache } from "../core/config.js";
+import {
+  getDagStages,
+  clearDagStagesCache,
+  resolveCandidateBudgetUSD,
+  resolveCandidateEarlyTermination,
+  resolveCandidateFinalize,
+} from "../core/config.js";
 import {
   type ResumeReusePlanReport,
   type StepResult,
@@ -10,7 +16,7 @@ import { recordPipelineStepCost, type PipelineCostAccumulator } from "../routing
 import { ensureWorkDirForStep } from "../runtime/pipeline-workdir.js";
 import { logger } from "../core/logger.js";
 import { hasStepScopedVerifiers, runConfiguredVerifiers } from "../verification/run-verifiers.js";
-import { applyRaceSession, abortRaceSession } from "../runtime/race-finalize.js";
+import { applyRaceSession, abortRaceSession } from "../runtime/candidate-finalize.js";
 import type { SchedulerContext, StepOutcome } from "./step-execution.js";
 import type { ExecutionGovernance } from "./execution-governance.js";
 import {
@@ -428,8 +434,8 @@ export async function runPipelineDAGLoop(
                 lastRetryFailure: state.lastRetryFailure,
                 agentOverride: state.pendingAgentOverrides?.[stepName],
                 costTracker,
-                raceBudgetUSD: runtimeConfig.orchestration?.raceBudgetUSD,
-                raceEarlyTermination: runtimeConfig.orchestration?.raceEarlyTermination,
+                raceBudgetUSD: resolveCandidateBudgetUSD(runtimeConfig),
+                raceEarlyTermination: resolveCandidateEarlyTermination(runtimeConfig),
                 promptVersionStore: runtimeConfig.runtime?.promptVersionStore,
               };
 
@@ -724,14 +730,14 @@ export async function runPipelineDAGLoop(
           }
 
           if (awaitingJudge && !response.failed) {
-            const raceFinalize = runtimeConfig.runtime?.raceFinalize ?? "defer";
+            const raceFinalize = resolveCandidateFinalize(runtimeConfig) ?? "defer";
             if (raceFinalize === "auto-pick" && raceSession) {
               const winnerIndex = outcome.raceWinnerIndex ?? 0;
               logger.info("orchestrator", `Race auto-pick: applying winner index ${winnerIndex}`);
               try {
                 await applyRaceSession(raceSession.traceId, winnerIndex);
                 if (candidateSnapshot) store.setCandidate(candidateSnapshot);
-                store.clearRaceState();
+                store.clearCandidateState();
               } catch (err: unknown) {
                 const message = err instanceof Error ? err.message : String(err);
                 logger.error("orchestrator", `Race auto-pick failed: ${message}`);
@@ -740,11 +746,11 @@ export async function runPipelineDAGLoop(
                 } catch {
                   // best-effort cleanup
                 }
-                store.clearRaceState();
+                store.clearCandidateState();
                 roundControl = mergeRoundControl(roundControl, { kind: "end_pipeline", status: "failed" });
               }
             } else {
-              store.setRaceState(
+              store.setCandidateState(
                 raceSession?.traceId ?? traceId,
                 raceSession?.candidates.map((candidate) => ({ ...candidate })),
               );

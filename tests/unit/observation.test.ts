@@ -204,7 +204,7 @@ test("buildPipelineObservation summarizes pause states with next action", () => 
   ]);
   assert.equal(observation.stageEvaluations?.[0]?.kind, "implement");
   assert.equal(observation.claims?.[0]?.claim, 'Pipeline awaiting_judge; latest step "implement" finished.');
-  assert.match(observation.nextHint ?? "", /runoff_race_apply/);
+  assert.match(observation.nextHint ?? "", /runoff_candidate_select/);
   assert.equal(observation.loopAction, "escalate_human");
 });
 

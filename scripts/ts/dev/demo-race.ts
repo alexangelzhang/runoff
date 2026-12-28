@@ -15,11 +15,11 @@ import { loadCheckpoint } from "../../../src/core/state.js";
 import { getPipelineHomeDir } from "../../../src/core/paths.js";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
-const CONFIG_SRC = join(ROOT, "examples", "configs", "race-demo.config.json");
+const CONFIG_SRC = join(ROOT, "examples", "configs", "candidate-demo.config.json");
 
 async function main(): Promise<void> {
-  const home = mkdtempSync(join(tmpdir(), "runoff-race-demo-"));
-  const runDir = mkdtempSync(join(tmpdir(), "runoff-race-demo-cwd-"));
+  const home = mkdtempSync(join(tmpdir(), "runoff-candidate-demo-"));
+  const runDir = mkdtempSync(join(tmpdir(), "runoff-candidate-demo-cwd-"));
   process.env.RUNOFF_HOME = home;
   cpSync(CONFIG_SRC, join(runDir, "pipeline.config.json"));
   process.chdir(runDir);
@@ -41,7 +41,7 @@ async function main(): Promise<void> {
 
   if (result.status === "awaiting_judge") {
     const checkpoint = await loadCheckpoint(result.checkpointFile);
-    const candidates = checkpoint?.raceCandidates ?? [];
+    const candidates = checkpoint?.candidateSnapshots ?? [];
 
     if (candidates.length > 0) {
       console.log("--- candidates ---\n");

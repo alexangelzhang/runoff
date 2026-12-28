@@ -166,8 +166,8 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
   let startRound = resumeState.startRound;
   let stepTraces = resumeState.stepTraces;
   let globalKnowledge = resumeState.globalKnowledge;
-  let pendingRaceTraceId = resumeState.pendingRaceTraceId;
-  let raceCandidates = resumeState.raceCandidates;
+  let pendingCandidateTraceId = resumeState.pendingCandidateTraceId;
+  let candidateSnapshots = resumeState.candidateSnapshots;
   const skipPlanApproval = resumeState.skipPlanApproval;
   const resumedState = resumeState.resumedState;
   if (resumedState) {
@@ -245,8 +245,8 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
       stepTraces,
       globalKnowledge,
       runtimePipeline: runtimeConfig.pipeline,
-      pendingRaceTraceId,
-      raceCandidates,
+      pendingCandidateTraceId,
+      candidateSnapshots,
       scopePreflight,
       completionContract,
     });
@@ -311,8 +311,8 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
     candidate,
     approved,
     lastReviewFeedback,
-    pendingRaceTraceId,
-    raceCandidates,
+    pendingCandidateTraceId,
+    candidateSnapshots,
     resumeReusePlan: resumedState?.resumeReusePlan,
     completionContract,
     ...(resumedState?.criteriaSnapshot ? { criteriaSnapshot: resumedState.criteriaSnapshot } : {}),
@@ -337,8 +337,8 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
       stepTraces: runState.stepTraces,
       globalKnowledge: runState.globalKnowledge,
       runtimePipeline: runtimeConfig.pipeline,
-      pendingRaceTraceId: runState.pendingRaceTraceId,
-      raceCandidates: runState.raceCandidates,
+      pendingCandidateTraceId: runState.pendingCandidateTraceId,
+      candidateSnapshots: runState.candidateSnapshots,
       workspace,
       scopePreflight,
       resumeReusePlan: runState.resumeReusePlan,
@@ -557,8 +557,8 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
     candidate = runState.candidate;
     approved = runState.approved;
     lastReviewFeedback = runState.lastReviewFeedback;
-    pendingRaceTraceId = runState.pendingRaceTraceId;
-    raceCandidates = runState.raceCandidates;
+    pendingCandidateTraceId = runState.pendingCandidateTraceId;
+    candidateSnapshots = runState.candidateSnapshots;
 
     // R1: capture the change snapshot (files + recorded patch) before the worktree is destroyed.
     const evidenceChange = await captureEvidenceChange(traceId, workspace, runState.stepResults);

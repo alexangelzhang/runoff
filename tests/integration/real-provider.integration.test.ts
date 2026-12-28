@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
 import { clearConfigCache } from "../../src/core/config.js";
-import { raceSessions } from "../../src/runtime/race-registry.js";
-import { abortRaceSession } from "../../src/runtime/race-finalize.js";
+import { raceSessions } from "../../src/runtime/candidate-registry.js";
+import { abortRaceSession } from "../../src/runtime/candidate-finalize.js";
 import { runPipelineMode } from "../../src/tools/run-pipeline.js";
 
 /**

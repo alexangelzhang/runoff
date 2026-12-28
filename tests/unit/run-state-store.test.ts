@@ -83,13 +83,13 @@ test("beginRound resets shared context and race leftovers", () => {
   const store = new PipelineRunStateStore(makeState());
   const previous = new SharedContext();
   store.snapshot.sharedContext = previous;
-  store.snapshot.pendingRaceTraceId = "trace-x";
-  store.snapshot.raceCandidates = [];
+  store.snapshot.pendingCandidateTraceId = "trace-x";
+  store.snapshot.candidateSnapshots = [];
   store.beginRound();
   assert.notEqual(store.snapshot.sharedContext, previous);
   assert.ok(store.snapshot.sharedContext instanceof SharedContext);
-  assert.equal(store.snapshot.pendingRaceTraceId, undefined);
-  assert.equal(store.snapshot.raceCandidates, undefined);
+  assert.equal(store.snapshot.pendingCandidateTraceId, undefined);
+  assert.equal(store.snapshot.candidateSnapshots, undefined);
 });
 
 test("setReviewOutcome writes approval flag and feedback together", () => {

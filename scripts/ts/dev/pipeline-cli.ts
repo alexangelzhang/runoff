@@ -46,7 +46,7 @@ import {
   applyRaceSession,
   abortRaceSession,
   resolveRaceTraceId,
-} from "../../../src/runtime/race-finalize.js";
+} from "../../../src/runtime/candidate-finalize.js";
 import { startObservabilityUiServer } from "../../../src/pipeline/observability-ui-server.js";
 import { runsList, runsShow } from "../../../src/pipeline/run-control-cli.js";
 import {
@@ -74,6 +74,7 @@ const INIT_PROFILES = [
   "refactor",
   "cli-detected",
   "pr-babysitter",
+  "candidate-pr-babysitter",
   "race-pr-babysitter",
   "ci-sweeper",
   "daily-triage",
@@ -84,7 +85,7 @@ function printHelp(): void {
 
 Usage:
   pipeline run --prompt <text> --work-dir <git-repo> [--config <path>]
-  pipeline init --work-dir <dir> [--profile mock|feature|bugfix|refactor|cli-detected|pr-babysitter|race-pr-babysitter|ci-sweeper|daily-triage]
+  pipeline init --work-dir <dir> [--profile mock|feature|bugfix|refactor|cli-detected|pr-babysitter|candidate-pr-babysitter|ci-sweeper|daily-triage]
   pipeline doctor [--config <path>] [--cleanup-orphans] [--badge]
   pipeline cost [--config <path>] [--pattern pr-babysitter|ci-sweeper|daily-triage] [--cadence 5m|10m|15m|30m|1h|2h|1d] [--level L1|L2|L3] [--conservative] [--json]
   pipeline config edit [--config <path>] [--port <n>] [--no-open]
@@ -629,7 +630,7 @@ function cmdInit(args: CliArgs): void {
     `  npm run pipeline:config:edit -- --config ${result.configPath}`,
   );
   console.log(`  npm run pipeline:doctor -- --config ${result.configPath}`);
-  if (["pr-babysitter", "race-pr-babysitter", "ci-sweeper", "daily-triage"].includes(result.profile)) {
+  if (["pr-babysitter", "candidate-pr-babysitter", "race-pr-babysitter", "ci-sweeper", "daily-triage"].includes(result.profile)) {
     console.log("  docs/guides/host-loop-cookbook.md — schedule the host loop");
   }
 }

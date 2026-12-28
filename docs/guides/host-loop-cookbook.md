@@ -55,7 +55,7 @@ Target **L1** (report-only) first, then **L2** (assisted fixes). See [harness-vs
 |--------------|--------------|---------------|-------------------|
 | [Daily Triage](https://github.com/cobusgreyling/loop-engineering/blob/main/patterns/daily-triage.md) | `daily-triage` | L1 report | 1d–2h |
 | [PR Babysitter](https://github.com/cobusgreyling/loop-engineering/blob/main/patterns/pr-babysitter.md) | `pr-babysitter` | L2 assisted | 5–15m |
-| PR Babysitter + provider race | `race-pr-babysitter` | L2 + judge | 5–15m |
+| PR Babysitter + parallel candidates | `candidate-pr-babysitter` | L2 + judge | 5–15m |
 | [CI Sweeper](https://github.com/cobusgreyling/loop-engineering/blob/main/patterns/ci-sweeper.md) | `ci-sweeper` | L2 cautious | 5–15m |
 
 Example configs: [`examples/configs/`](../../examples/configs/).
@@ -108,7 +108,7 @@ Register runoff MCP (see [mcp-host-setup.md](mcp-host-setup.md)), then each tick
 | `observation.status` | Host action |
 |----------------------|-------------|
 | `awaiting_approval` | Surface diff to human; resume with approval token (see [host-resume-ux.md](host-resume-ux.md)) |
-| `awaiting_judge` | Call `runoff_race_apply` or `runoff_race_abort` after human picks winner (race-pr-babysitter fix step) |
+| `awaiting_judge` | Call `runoff_candidate_select` or `runoff_candidate_abort` after human picks winner (candidate-pr-babysitter fix step) |
 | `failed` | Append to STATE.md; if `loopAction=stop_loop`, do not reschedule until reviewed |
 | `approved` | Update STATE.md; optional git merge / PR comment (host-side) |
 

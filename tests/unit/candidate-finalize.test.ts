@@ -4,8 +4,8 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { applyRaceSession } from "../../src/runtime/race-finalize.ts";
-import { getRaceSession, saveRaceSession, raceSessions } from "../../src/runtime/race-registry.ts";
+import { applyRaceSession } from "../../src/runtime/candidate-finalize.ts";
+import { getRaceSession, saveRaceSession, raceSessions } from "../../src/runtime/candidate-registry.ts";
 
 const WINNER_PATCH = `diff --git a/foo.txt b/foo.txt
 new file mode 100644

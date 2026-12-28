@@ -26,7 +26,7 @@ test("runNextAction maps control-plane states to host actions", () => {
   assert.equal(runNextAction(makeRun("approval", { status: "awaiting_approval" })).action, "approve_or_reject");
   assert.match(
     runNextAction(makeRun("judge", { status: "paused", metadata: { pipelineStatus: "awaiting_judge" } })).hint,
-    /runoff_race_apply/,
+    /runoff_candidate_select/,
   );
   assert.equal(runNextAction(makeRun("max", { status: "paused", metadata: { pipelineStatus: "max_rounds" } })).action, "inspect_trace");
   assert.equal(

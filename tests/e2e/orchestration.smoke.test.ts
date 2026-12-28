@@ -6,8 +6,8 @@ import { fileURLToPath } from "node:url";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { SessionWorkspace, activeWorkspaces } from "../../src/runtime/workspace.ts";
-import { raceSessions } from "../../src/runtime/race-registry.ts";
-import { applyRaceSession, abortRaceSession } from "../../src/runtime/race-finalize.js";
+import { raceSessions } from "../../src/runtime/candidate-registry.ts";
+import { applyRaceSession, abortRaceSession } from "../../src/runtime/candidate-finalize.js";
 import { recordTrace } from "../../src/observability/trace.js";
 import { clearConfigCache } from "../../src/core/config.js";
 import { runPipelineMode } from "../../src/tools/run-pipeline.js";
@@ -310,8 +310,8 @@ test("runPipelineMode agent race waits for judge and finalizes the chosen worksp
     assert.equal(existsSync(join(repoDir, "src", "loser.txt")), false);
     const checkpointAfterApply = await loadCheckpoint(result.checkpointFile);
     assert.equal(checkpointAfterApply?.status, "approved");
-    assert.equal(checkpointAfterApply?.pendingRaceTraceId, undefined);
-    assert.equal(checkpointAfterApply?.raceCandidates, undefined);
+    assert.equal(checkpointAfterApply?.pendingCandidateTraceId, undefined);
+    assert.equal(checkpointAfterApply?.candidateSnapshots, undefined);
     for (const workspacePath of workspacePaths) {
       assert.equal(existsSync(workspacePath), false, `candidate workspace should be cleaned after finalization: ${workspacePath}`);
     }
@@ -510,7 +510,7 @@ test("mixed standalone agent-write plus race stays isolated until winner apply",
     const checkpointAfterApply = await loadCheckpoint(result.checkpointFile);
     assert.equal(checkpointAfterApply?.status, "approved");
     assert.equal(checkpointAfterApply?.workspacePath, undefined);
-    assert.equal(checkpointAfterApply?.pendingRaceTraceId, undefined);
+    assert.equal(checkpointAfterApply?.pendingCandidateTraceId, undefined);
   } finally {
     if (traceId && raceSessions.has(traceId)) {
       await abortRaceSession(traceId, "mixed race cleanup");

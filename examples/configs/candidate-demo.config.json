@@ -1,5 +1,5 @@
 {
-  "_comment": "Race demo: two mock providers compete on the implement step. Run: npm run demo:race",
+  "_comment": "Candidate demo: two mock providers compete on the implement step. Run: npm run demo:race",
   "providers": {
     "mock-a": { "type": "mock", "tier": "full" },
     "mock-b": { "type": "mock", "tier": "lite" }
@@ -13,11 +13,11 @@
     "reviewStep": "review"
   },
   "runtime": {
-    "raceFinalize": "defer",
+    "candidateFinalize": "defer",
     "controlPlane": "file"
   },
   "orchestration": {
     "mode": "dag",
-    "raceEarlyTermination": true
+    "candidateEarlyTermination": true
   }
 }

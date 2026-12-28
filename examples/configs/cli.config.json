@@ -42,7 +42,7 @@
   },
   "runtime": {
     "controlPlane": "file",
-    "raceFinalize": "defer"
+    "candidateFinalize": "defer"
   },
   "routing": []
 }

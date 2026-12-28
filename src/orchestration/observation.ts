@@ -358,7 +358,7 @@ function pipelineNextHint(
     case "needs_clarification":
       return "Resolve scopePreflight.clarificationQuestions, then rerun runoff_run_pipeline with the same sessionId and explicit scopePreflight overrides.";
     case "awaiting_judge":
-      return "Select a race candidate with runoff_race_apply or abort with runoff_race_abort.";
+      return "Select a candidate with runoff_candidate_select or abort with runoff_candidate_abort.";
     case "awaiting_approval":
     case "awaiting_plan_approval":
       return "Resume this checkpoint with approvalDecision once the pending approval is decided.";

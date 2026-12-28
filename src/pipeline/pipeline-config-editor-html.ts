@@ -99,7 +99,7 @@ const CLIENT_SCRIPT = `
     }
     const costBudget = document.getElementById("costBudgetUSD").value.trim();
     const controlPlane = document.getElementById("controlPlane").value;
-    const raceFinalize = document.getElementById("raceFinalize").value;
+    const raceFinalize = document.getElementById("candidateFinalize").value;
     const otelExport = document.getElementById("otelExport").checked;
     const govEnabled = document.getElementById("govEnabled").checked;
     cfg.runtime = cfg.runtime || {};
@@ -107,8 +107,8 @@ const CLIENT_SCRIPT = `
     else delete cfg.runtime.costBudgetUSD;
     if (controlPlane) cfg.runtime.controlPlane = controlPlane;
     else delete cfg.runtime.controlPlane;
-    if (raceFinalize) cfg.runtime.raceFinalize = raceFinalize;
-    else delete cfg.runtime.raceFinalize;
+    if (raceFinalize) cfg.runtime.candidateFinalize = raceFinalize;
+    else delete cfg.runtime.candidateFinalize;
     if (otelExport) cfg.runtime.otelExport = true;
     else delete cfg.runtime.otelExport;
     if (govEnabled) {
@@ -225,10 +225,10 @@ const CLIENT_SCRIPT = `
     document.getElementById("costBudgetUSD").value =
       cfg.runtime?.costBudgetUSD != null ? String(cfg.runtime.costBudgetUSD) : "";
     document.getElementById("controlPlane").value = cfg.runtime?.controlPlane || "";
-    document.getElementById("raceFinalize").value = cfg.runtime?.raceFinalize || "defer";
+    document.getElementById("candidateFinalize").value = cfg.runtime?.candidateFinalize || cfg.runtime?.raceFinalize || "defer";
     document.getElementById("otelExport").checked = !!cfg.runtime?.otelExport;
     document.getElementById("govEnabled").checked = !!cfg.runtime?.governance?.enabled;
-    for (const id of ["orchMode", "costBudgetUSD", "controlPlane", "raceFinalize", "otelExport", "govEnabled"]) {
+    for (const id of ["orchMode", "costBudgetUSD", "controlPlane", "candidateFinalize", "otelExport", "govEnabled"]) {
       const el = document.getElementById(id);
       if (el) el.addEventListener("change", syncPreview);
     }
@@ -363,9 +363,9 @@ export function pipelineConfigToEditorHtml(
         <option value="file">file</option>
       </select>
     </label>
-    <label>runtime.raceFinalize
-      <select id="raceFinalize">
-        <option value="defer">defer (manual runoff_race_apply)</option>
+    <label>runtime.candidateFinalize
+      <select id="candidateFinalize">
+        <option value="defer">defer (manual runoff_candidate_select)</option>
         <option value="auto-pick">auto-pick</option>
       </select>
     </label>

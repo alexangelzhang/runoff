@@ -126,7 +126,7 @@ mfs search "open PR review comments and failing checks" /path/to/repo --all
 mfs cat file://local/.../pull-123.diff --range 1:120   # example
 ```
 
-Host prompt notes `race-pr-babysitter` profile: on `awaiting_judge`, human runs `runoff_race_apply` — MFS does not pick race winners.
+Host prompt notes `candidate-pr-babysitter` profile: on `awaiting_judge`, human runs `runoff_candidate_select` — MFS does not pick candidates.
 
 ### CI Sweeper
 

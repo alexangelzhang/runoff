@@ -8,7 +8,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { loadConfig } from "./core/config.js";
 import { activeWorkspaces } from "./runtime/workspace.js";
-import { raceSessions, cleanupStaleRaceSessions } from "./runtime/race-registry.js";
+import { raceSessions, cleanupStaleRaceSessions } from "./runtime/candidate-registry.js";
 
 import { register as registerRunStep } from "./tools/run-step.js";
 import { register as registerShowConfig } from "./tools/show-config.js";

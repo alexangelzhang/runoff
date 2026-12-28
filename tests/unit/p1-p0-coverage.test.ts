@@ -81,7 +81,7 @@ test("P1-a: matchPatternEntriesMultiStrategy uses custom fusion weights from par
 
 test("P1-b: picks.jsonl is created on first pick record", async () => {
   // Import dynamically to pick up env override
-  const { recordRacePickAndMaybeTune } = await import("../../src/runtime/race-finalize.ts").catch(
+  const { recordRacePickAndMaybeTune } = await import("../../src/runtime/candidate-finalize.ts").catch(
     () => ({ recordRacePickAndMaybeTune: null }),
   );
   if (!recordRacePickAndMaybeTune) {

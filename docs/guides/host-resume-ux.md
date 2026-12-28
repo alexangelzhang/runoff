@@ -150,7 +150,7 @@ Combine **`PipelineResult.status`** (or run status) with **resume planner eviden
 | 4 | `failed` | rerun > 0 | Failure reason first; then note reruns that ran before failure |
 | 5 | `failed` | no planner | Failure only; no reuse narrative |
 | 6 | `max_rounds` | rerun > 0 | Retry budget exhausted; mention reruns if relevant |
-| 7 | `awaiting_judge` | any | Race pause — `runoff_race_apply` / `runoff_race_abort`; planner secondary |
+| 7 | `awaiting_judge` | any | Candidate pause — `runoff_candidate_select` / `runoff_candidate_abort`; planner secondary |
 | 8 | `awaiting_approval` / `awaiting_plan_approval` | any | Approval gate — resume with `approvalDecision`; no completion narrative |
 | 9 | `needs_clarification` | any | Answer `scopePreflight.clarificationQuestions` first |
 
@@ -286,14 +286,14 @@ Pipeline 已停止：重试次数用尽（max_rounds，第 <R> 轮）。
 ```
 Pipeline paused: awaiting judge (race mode).
 
-Follow observation.nextHint, then call runoff_race_apply or runoff_race_abort. Do not treat this as a completed or failed run.
+Follow observation.nextHint, then call runoff_candidate_select or runoff_candidate_abort. Do not treat this as a completed or failed run.
 ```
 
 **中文:**
 ```
 Pipeline 已暂停：等待 judge 裁决（race 模式）。
 
-请按 observation.nextHint 操作，然后调用 runoff_race_apply 或 runoff_race_abort。不要将此状态当作已完成或失败。
+请按 observation.nextHint 操作，然后调用 runoff_candidate_select 或 runoff_candidate_abort。不要将此状态当作已完成或失败。
 ```
 
 ### 8.8 awaiting_approval / awaiting_plan_approval

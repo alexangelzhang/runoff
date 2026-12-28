@@ -12,9 +12,9 @@ import {
   type PipelineState,
   type ResumeRequest,
 } from "../../src/core/state.js";
-import { applyRaceSession } from "../../src/runtime/race-finalize.js";
+import { applyRaceSession } from "../../src/runtime/candidate-finalize.js";
 import { runPipelineMode } from "../../src/tools/run-pipeline.js";
-import { raceSessions } from "../../src/runtime/race-registry.js";
+import { raceSessions } from "../../src/runtime/candidate-registry.js";
 import { loadCheckpoint } from "../../src/core/state.js";
 
 function baseResumeRequest(configHash: string): ResumeRequest {

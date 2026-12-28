@@ -31,7 +31,7 @@
   "runtime": {
     "controlPlane": "file",
     "costBudgetUSD": 8,
-    "raceFinalize": "defer",
+    "candidateFinalize": "defer",
     "governance": {
       "enabled": true,
       "defaultPolicy": "allow",
@@ -61,7 +61,7 @@
   },
   "orchestration": {
     "mode": "dag",
-    "raceEarlyTermination": true
+    "candidateEarlyTermination": true
   },
   "routing": []
 }

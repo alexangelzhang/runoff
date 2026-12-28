@@ -30,7 +30,7 @@
   "runtime": {
     "controlPlane": "file",
     "costBudgetUSD": 3,
-    "raceFinalize": "defer",
+    "candidateFinalize": "defer",
     "governance": {
       "enabled": true,
       "defaultPolicy": "allow",

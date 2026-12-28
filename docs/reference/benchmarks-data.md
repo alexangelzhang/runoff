@@ -61,7 +61,7 @@ In this scenario, both configs produce identical outcomes (100% approved, 1 roun
 
 **What mock benchmarks cannot measure** is the more important case: real models making different choices on the same prompt. The value of race mode is not raw token efficiency — it's *candidate diversity*. When two models agree, you have stronger evidence. When they diverge, the divergence is itself information (one model found an existing helper; the other didn't). This requires running real providers against real codebases.
 
-The token cost ceiling is configurable: `orchestration.raceBudgetUSD` caps per-step spend, and `raceEarlyTermination: true` (default) aborts losers as soon as a viable winner arrives.
+The token cost ceiling is configurable: `orchestration.candidateBudgetUSD` caps per-step spend, and `candidateEarlyTermination: true` (default) aborts losers as soon as a viable winner arrives.
 
 ## Notes
 

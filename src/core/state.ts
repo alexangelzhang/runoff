@@ -8,10 +8,10 @@ import type { Candidate } from "./candidate.js";
 import type { PipelineConfig } from "./config.js";
 import { calculateConfigHash } from "./config.js";
 import { logger } from "./logger.js";
-import type { RaceCandidateSnapshot } from "../runtime/race-registry.js";
+import type { RaceCandidateSnapshot } from "../runtime/candidate-registry.js";
 
-export const CHECKPOINT_SCHEMA_VERSION = 4;
-/** Oldest schema version that can be safely loaded without migration. v3→v4 only added optional fields. */
+export const CHECKPOINT_SCHEMA_VERSION = 5;
+/** Oldest schema version that can be safely loaded without migration. v3→v4 only added optional fields; v4→v5 renames state fields (mapped on read). */
 const OLDEST_COMPATIBLE_SCHEMA_VERSION = 3;
 
 export type StepStatus = "queued" | "running" | "success" | "failed" | "skipped" | "cancelled";
@@ -416,8 +416,10 @@ export interface PipelineState {
   workspacePath?: string;
   workspaceRepoRoot?: string;
   workspaceBaseRef?: string;
-  pendingRaceTraceId?: string;
-  raceCandidates?: RaceCandidateSnapshot[];
+  /** R6 (checkpoint v5): renamed from `pendingRaceTraceId`. */
+  pendingCandidateTraceId?: string;
+  /** R6 (checkpoint v5): renamed from `raceCandidates`. */
+  candidateSnapshots?: RaceCandidateSnapshot[];
   /** Last scope preflight report for this pipeline session. */
   scopePreflight?: ScopePreflightReport;
   /** Disk-backed completion contract (contract.md / contract.json under sessions/<id>/harness/). */
@@ -486,6 +488,16 @@ function parseCheckpoint(raw: string): PipelineState {
   const obj = parsed as Record<string, unknown>;
   assertCheckpointSchemaVersion(obj as Partial<PipelineState>);
 
+  // R6 (v4 → v5): state field renames — map legacy names on read; the next save writes v5.
+  if (obj.pendingCandidateTraceId === undefined && typeof obj.pendingRaceTraceId === "string") {
+    obj.pendingCandidateTraceId = obj.pendingRaceTraceId;
+    delete obj.pendingRaceTraceId;
+  }
+  if (obj.candidateSnapshots === undefined && Array.isArray(obj.raceCandidates)) {
+    obj.candidateSnapshots = obj.raceCandidates;
+    delete obj.raceCandidates;
+  }
+
   // Validate critical fields
   if (typeof obj.sessionId !== "string") throw new Error("Checkpoint missing sessionId");
   if (typeof obj.prompt !== "string") throw new Error("Checkpoint missing prompt");
@@ -538,7 +550,7 @@ export function assertResumeCompatible(state: PipelineState, request: ResumeRequ
   }
 
   if (state.status === "awaiting_judge") {
-    throw new Error(`Checkpoint ${state.sessionId} is awaiting judge; use runoff_race_apply or runoff_race_abort instead of resume`);
+    throw new Error(`Checkpoint ${state.sessionId} is awaiting judge; use runoff_candidate_select or runoff_candidate_abort instead of resume`);
   }
 
   if (state.status === "awaiting_approval" || state.status === "awaiting_plan_approval") {

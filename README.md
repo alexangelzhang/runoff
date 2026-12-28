@@ -138,7 +138,7 @@ npm run setup:mcp
 | `runoff_query_traces` / `runoff_score_trace` / `runoff_query_experiments` | Local observability + eval |
 | `runoff_query_context` | Optional MFS bridge: bounded search/cat + `contextRefs` |
 | `runoff_memory_status` / `runoff_query_memory` / `runoff_dream_run` / `runoff_dreamify_tune` / `runoff_dream_export` | Memory / Dream / Dreamify |
-| `runoff_race_apply` / `runoff_race_abort` / `runoff_race_judge` / `runoff_query_picks` | Candidate-parallel primitive finalization (legacy race-era names, kept for compatibility) |
+| `runoff_candidate_select` / `runoff_candidate_abort` / `runoff_candidate_judge` / `runoff_query_candidates` | Candidate-parallel primitive finalization (deprecated aliases: `runoff_race_apply` / `runoff_race_abort` / `runoff_race_judge` / `runoff_query_picks` — see `docs/migration/candidate-tools.md`) |
 
 ### State of the build (2026-12)
 
