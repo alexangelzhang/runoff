@@ -71,6 +71,7 @@
 
 - [design/reposition-verifiable-orchestration.md](design/reposition-verifiable-orchestration.md) — adopted positioning + gap plan (Verifier / EvidenceBundle / replay)
 - [design/rebuild-plan-verifiable-orchestration.md](design/rebuild-plan-verifiable-orchestration.md) — phased rebuild plan R0–R7 (Verifier, EvidenceBundle, Acceptance, Rollback, Re-evaluate, naming migration, qsp-runner)
+- [design/tech-design-verifiable-orchestration.md](design/tech-design-verifiable-orchestration.md) — detailed technical design for R0–R7 (reviewed via ce-doc-review)
 - [research/verifiability-rsi-market-2026-12.md](research/verifiability-rsi-market-2026-12.md) — market basis for the reposition
 - [design/pipeline-hooks-design.md](design/pipeline-hooks-design.md)
 - [design/prince-context-harness-lessons.md](design/prince-context-harness-lessons.md)
