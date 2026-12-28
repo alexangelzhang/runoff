@@ -58,6 +58,15 @@ export function getPromptVersionsDir(): string {
   return join(getPipelineHomeDir(), "prompt-versions");
 }
 
+/** R1: evidence bundles + patches (`~/.runoff/evidence/`). */
+export function getEvidenceDir(): string {
+  return join(getPipelineHomeDir(), "evidence");
+}
+
+export function getEvidenceBundlePath(runId: string): string {
+  return join(getEvidenceDir(), `${runId}.json`);
+}
+
 export function getA2AFederationDir(): string {
   return join(getPipelineHomeDir(), "a2a-federation");
 }

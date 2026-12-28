@@ -55,6 +55,8 @@ export type MutablePipelineRunState = {
   verifierResults?: import("../verification/types.js").VerifierResult[];
   /** R0: minimal acceptance judgment derived from verifier results. */
   acceptance?: import("../verification/acceptance.js").AcceptanceDecision;
+  /** R1: frozen acceptance criteria for this run (written at run start). */
+  criteriaSnapshot?: import("../verification/criteria-snapshot.js").CriteriaSnapshot;
 };
 
 export class PipelineRunStateStore {

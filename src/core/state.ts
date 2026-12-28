@@ -429,6 +429,8 @@ export interface PipelineState {
   experimentVariant?: string;
   /** Plan awaiting operator approval (Phase 7.8 A). */
   pendingExecutionPlan?: { steps: Array<string | string[]>; maxRounds?: number };
+  /** R1: frozen acceptance criteria for this run (criteria/v1 hash + snapshot). */
+  criteriaSnapshot?: import("../verification/criteria-snapshot.js").CriteriaSnapshot;
 }
 
 function getCheckpointFile(sessionId: string): string {

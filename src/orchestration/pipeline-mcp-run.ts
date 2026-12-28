@@ -16,6 +16,7 @@ import {
   buildResumeMetadata,
   type PipelineStatus,
   type ScopePreflightReport,
+  type StepResult,
 } from "../core/state.js";
 import type { PipelineResult, PipelineParams } from "../core/pipeline-run-types.js";
 import { pipelineUsesGlobalSessionWorkspace } from "../runtime/pipeline-workdir.js";
@@ -40,8 +41,51 @@ import { buildPipelineObservation } from "./observation.js";
 import { ensureCompletionContract } from "./completion-contract.js";
 import { appendHarnessLog } from "./harness-disk-state.js";
 import { runScopePreflight } from "./scope-preflight.js";
+import { logger } from "../core/logger.js";
+import { buildCriteriaSnapshot } from "../verification/criteria-snapshot.js";
+import {
+  buildEvidenceBundle,
+  writeEvidenceBundle,
+  writeEvidencePatch,
+  type EvidenceBundleChange,
+} from "../verification/evidence-bundle.js";
 
 export type PipelineRunParams = PipelineParams & { signal?: AbortSignal };
+
+/**
+ * R1: capture the change snapshot (files + recorded patch) before the session worktree is
+ * destroyed. The patch lands at `~/.runoff/evidence/<runId>.patch` so later bundle/rollback
+ * readers never depend on the worktree.
+ */
+async function captureEvidenceChange(
+  runId: string,
+  workspace: SessionWorkspace | null,
+  stepResults: Record<string, StepResult>,
+): Promise<EvidenceBundleChange> {
+  if (workspace) {
+    try {
+      const patch = await workspace.collectPatch();
+      const written = writeEvidencePatch(runId, patch.patch);
+      return {
+        baseRef: workspace.baseRef,
+        filesModified: [...patch.filesModified].sort(),
+        diffStat: patch.diffStat,
+        patchRef: written.path,
+        patchSha256: written.sha256,
+      };
+    } catch (err: unknown) {
+      logger.warn(
+        "verification",
+        `evidence patch capture failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+  const files = new Set<string>();
+  for (const stepResult of Object.values(stepResults)) {
+    for (const file of stepResult.filesModified ?? []) files.add(file);
+  }
+  return { filesModified: [...files].sort() };
+}
 
 export async function executePipelineRun(args: PipelineRunParams): Promise<PipelineResult> {
   const baseConfig = loadConfig();
@@ -281,6 +325,7 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
       scopePreflight,
       resumeReusePlan: runState.resumeReusePlan,
       completionContract: runState.completionContract ?? completionContract,
+      criteriaSnapshot: runState.criteriaSnapshot,
     });
 
   try {
@@ -413,6 +458,9 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
     pendingRaceTraceId = runState.pendingRaceTraceId;
     raceCandidates = runState.raceCandidates;
 
+    // R1: capture the change snapshot (files + recorded patch) before the worktree is destroyed.
+    const evidenceChange = await captureEvidenceChange(traceId, workspace, runState.stepResults);
+
     if (workspace) {
       const applyResult = await applyApprovedPipelineWorkspace({
         workspace,
@@ -470,6 +518,52 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
       verifierResults: runState.verifierResults,
       acceptance: runState.acceptance,
     });
+
+    // R1: write the evidence bundle for every terminal run (self-contained refs + patch).
+    try {
+      const summary = costTracker.getSummary();
+      const providers = new Set<string>();
+      const models = new Set<string>();
+      for (const stepResult of Object.values(stepResults)) {
+        if (stepResult.provider) providers.add(stepResult.provider);
+        if (stepResult.model) models.add(stepResult.model);
+      }
+      const criteriaSnapshot =
+        runState.criteriaSnapshot ??
+        buildCriteriaSnapshot({
+          contract: runState.completionContract ?? completionContract,
+          verifiers: runtimeConfig.completion?.verifiers ?? [],
+          rubric: runtimeConfig.completion?.rubric,
+          baseDir: effectiveWorkDir ?? workDir,
+        });
+      const bundle = buildEvidenceBundle({
+        runId: traceId,
+        sessionId,
+        traceId,
+        criteriaSnapshot,
+        change: evidenceChange,
+        stepResults,
+        checks: runState.verifierResults ?? [],
+        acceptance: runState.acceptance,
+        budgets: {
+          rounds: completedRounds,
+          tokens: summary.totalTokens,
+          costUSD: summary.totalCostUSD,
+        },
+        provenance: {
+          configHash: currentConfigHash,
+          providers: [...providers].sort(),
+          models: [...models].sort(),
+        },
+      });
+      writeEvidenceBundle(bundle);
+      runState.criteriaSnapshot = runState.criteriaSnapshot ?? criteriaSnapshot;
+    } catch (err: unknown) {
+      logger.warn(
+        "verification",
+        `evidence bundle write failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
 
     await saveCheckpoint(sessionId, checkpointSnapshot(Math.min(endRound, maxRounds), finalStatus));
 

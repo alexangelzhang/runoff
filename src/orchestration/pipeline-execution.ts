@@ -37,6 +37,7 @@ import {
   runConfiguredVerifiers,
 } from "../verification/run-verifiers.js";
 import type { VerifierChange, VerifierResult } from "../verification/types.js";
+import { buildCriteriaSnapshot } from "../verification/criteria-snapshot.js";
 
 export function createPipelineCostTracker(config: PipelineConfig): CostTracker | CostGovernor {
   const budget = config.runtime?.costBudgetUSD;
@@ -191,6 +192,19 @@ export async function runPipelineOrchestratorLoop(
 
 type PipelineLoopResult = Awaited<ReturnType<typeof runPipelineDAGLoop>>;
 
+/** R1: freeze the acceptance criteria at run start (before the DAG loop). */
+function ensureCriteriaSnapshot(opts: PipelineExecutionOptions): void {
+  if (opts.state.criteriaSnapshot) return;
+  const contract = opts.state.completionContract ?? opts.completionContract;
+  if (!contract) return;
+  opts.state.criteriaSnapshot = buildCriteriaSnapshot({
+    contract,
+    verifiers: opts.runtimeConfig.completion?.verifiers ?? [],
+    rubric: opts.runtimeConfig.completion?.rubric,
+    baseDir: opts.effectiveWorkDir ?? opts.workDir,
+  });
+}
+
 async function collectVerifierChange(opts: PipelineExecutionOptions): Promise<VerifierChange> {
   let change: VerifierChange = { workDir: opts.effectiveWorkDir ?? opts.workDir };
   const workspace = opts.workspace;
@@ -262,6 +276,7 @@ export async function runPipelineExecution(
   }
 
   const { plan, orchestrator, context } = resolved;
+  ensureCriteriaSnapshot(opts);
   const registry = bootstrapRegistry(opts.runtimeConfig, opts.reviewStepName ?? resolveReviewStepName(opts.runtimeConfig));
   const stepRunner = opts.stepRunner ?? createAgentStepRunner(registry, opts.runtimeConfig);
   const loopOpts: PipelineExecutionOptions = {

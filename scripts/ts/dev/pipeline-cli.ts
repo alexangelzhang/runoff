@@ -17,7 +17,7 @@ import {
   validateConfig,
 } from "../../../src/core/config.js";
 import { executePipelineRun } from "../../../src/orchestration/pipeline-mcp-run.js";
-import { getPipelineHomeDir } from "../../../src/core/paths.js";
+import { getEvidenceBundlePath, getPipelineHomeDir } from "../../../src/core/paths.js";
 import {
   openInBrowser,
   startConfigEditorServer,
@@ -53,6 +53,12 @@ import {
 } from "../../../src/pipeline/trace-cli.js";
 import type { PipelineStatus } from "../../../src/core/state.js";
 import type { RunStatus } from "../../../src/orchestration/run-store.js";
+import { loadTraceById } from "../../../src/observability/trace.js";
+import {
+  loadEvidenceBundle,
+  rebuildEvidenceBundleFromTrace,
+  writeEvidenceBundle,
+} from "../../../src/verification/evidence-bundle.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -83,6 +89,7 @@ Usage:
   pipeline race abort --trace-id <id> [--reason <text>]
   pipeline runs list [--status <status>] [--session-id <id>] [--limit <n>] [--json]
   pipeline runs show <runId> [--json]
+  pipeline evidence <runId> [--json] [--out <file>]
 
 Examples:
   npx runoff init --work-dir ../my-repo --profile pr-babysitter
@@ -233,6 +240,7 @@ type CliArgs = {
   complete?: boolean;
   reports?: boolean;
   json?: boolean;
+  out?: string;
   postmortem?: boolean;
   once?: boolean;
   status?: PipelineStatus;
@@ -282,6 +290,10 @@ function parseArgs(argv: string[]): CliArgs {
     !argv[2].startsWith("-")
   ) {
     out.traceId = argv[2];
+    positionalConsumed = 1;
+  }
+  if (out.command === "evidence" && argv[1] && !argv[1].startsWith("-")) {
+    out.traceId = argv[1];
     positionalConsumed = 1;
   }
   for (let i = start + positionalConsumed; i < argv.length; i++) {
@@ -522,6 +534,7 @@ function parseArgs(argv: string[]): CliArgs {
     else if (a === "--decisions") out.decisions = true;
     else if (a === "--routes") out.routes = true;
     else if (a === "--json") out.json = true;
+    else if (a === "--out") out.out = next();
     else if (a === "--postmortem") out.postmortem = true;
     else if (a === "--once") out.once = true;
     else if (a === "--status") {
@@ -786,6 +799,38 @@ async function cmdConfigEdit(args: CliArgs): Promise<void> {
   });
 }
 
+function cmdEvidence(args: CliArgs): void {
+  const runId = args.traceId ?? args.runId;
+  if (!runId) {
+    console.error("Usage: runoff evidence <runId> [--json] [--out <file>]");
+    process.exit(1);
+    return;
+  }
+  let bundle = loadEvidenceBundle(runId);
+  if (!bundle) {
+    const trace = loadTraceById(runId);
+    const rebuilt = trace ? rebuildEvidenceBundleFromTrace(trace) : null;
+    if (!rebuilt) {
+      console.error(
+        `No evidence bundle for run "${runId}" (and it could not be rebuilt from a trace).`,
+      );
+      process.exit(1);
+      return;
+    }
+    bundle = rebuilt;
+    writeEvidenceBundle(bundle);
+  }
+  let targetPath = getEvidenceBundlePath(runId);
+  if (args.out) {
+    targetPath = writeEvidenceBundle(bundle, resolve(args.out));
+  }
+  if (args.json) {
+    console.log(JSON.stringify(bundle, null, 2));
+    return;
+  }
+  console.log(`Evidence bundle: ${targetPath}`);
+}
+
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   if (args.command === "help" || args.command === "--help") {
@@ -830,6 +875,10 @@ async function main(): Promise<void> {
   }
   if (args.command === "traces") {
     cmdTraces({ ...args, traceId: args.traceId });
+    return;
+  }
+  if (args.command === "evidence") {
+    cmdEvidence(args);
     return;
   }
   if (args.command === "observability" && args.sub === "ui") {

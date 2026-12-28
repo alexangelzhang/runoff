@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "runId": "example-run-001",
+  "sessionId": "sess-example",
+  "traceId": "example-run-001",
+  "createdAt": "2026-12-28T00:00:00.000Z",
+  "criteriaSnapshot": {
+    "schemaVersion": 1,
+    "createdAt": "2026-12-28T00:00:00.000Z",
+    "contract": {
+      "schemaVersion": 1,
+      "sessionId": "sess-example",
+      "specSummary": "Add retry policy to fetch()",
+      "assertions": [
+        {
+          "id": "ac-1",
+          "assertion": "fetch() retries on 5xx with backoff",
+          "source": "acceptance_criteria",
+          "testable": true
+        }
+      ],
+      "assertionCount": 1
+    },
+    "verifiers": [
+      {
+        "id": "unit-tests",
+        "type": "command",
+        "required": true,
+        "command": "npm test",
+        "timeoutMs": 120000
+      },
+      { "id": "syntax", "type": "syntax" }
+    ],
+    "acceptancePolicy": "deterministic-first",
+    "hash": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "change": {
+    "baseRef": "0000000000000000000000000000000000000000",
+    "filesModified": ["src/fetch.ts", "tests/fetch.test.ts"],
+    "diffStat": "2 files changed, 40 insertions(+), 5 deletions(-)",
+    "patchRef": "/home/user/.runoff/evidence/example-run-001.patch",
+    "patchSha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "steps": [
+    {
+      "stepName": "generate",
+      "round": 1,
+      "status": "success",
+      "observationRef": "stepResults.generate.observation",
+      "artifactRefs": ["stepResults.generate.artifacts[0]"]
+    },
+    {
+      "stepName": "review",
+      "round": 1,
+      "status": "success",
+      "observationRef": "stepResults.review.observation",
+      "artifactRefs": []
+    }
+  ],
+  "checks": [
+    {
+      "verifierId": "unit-tests",
+      "kind": "deterministic",
+      "verdict": "pass",
+      "checks": [
+        {
+          "id": "unit-tests",
+          "status": "pass",
+          "command": "npm test",
+          "exitCode": 0,
+          "durationMs": 1234,
+          "evidenceRefs": ["check:unit-tests", "command=npm test", "exitCode=0"]
+        }
+      ],
+      "evidenceRefs": ["check:unit-tests", "command=npm test", "exitCode=0"],
+      "durationMs": 1234
+    }
+  ],
+  "acceptance": {
+    "schemaVersion": 1,
+    "outcome": "accept",
+    "authority": "hard-verifier",
+    "reasons": [],
+    "evidenceRefs": ["check:unit-tests", "command=npm test", "exitCode=0"],
+    "decidedAt": "2026-12-28T00:00:10.000Z"
+  },
+  "budgets": { "rounds": 1, "tokens": 1200, "costUSD": 0.01 },
+  "traceRef": { "traceId": "example-run-001" },
+  "provenance": {
+    "configHash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "providers": ["mock"],
+    "models": ["mock"],
+    "harnessVersion": "3.0.0"
+  }
+}

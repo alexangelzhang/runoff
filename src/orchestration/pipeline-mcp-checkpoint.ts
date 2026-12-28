@@ -55,6 +55,7 @@ export function buildPipelineCheckpointState(args: {
   resumeReusePlan?: ResumeReusePlanReport;
   completionContract?: import("../core/state.js").CompletionContract;
   pendingExecutionPlan?: PipelineState["pendingExecutionPlan"];
+  criteriaSnapshot?: import("../verification/criteria-snapshot.js").CriteriaSnapshot;
 }): PipelineState {
   const {
     sessionId,
@@ -78,6 +79,7 @@ export function buildPipelineCheckpointState(args: {
     resumeReusePlan,
     pendingExecutionPlan,
     completionContract,
+    criteriaSnapshot,
   } = args;
 
   return {
@@ -101,6 +103,7 @@ export function buildPipelineCheckpointState(args: {
     scopePreflight,
     resumeReusePlan,
     ...(completionContract ? { completionContract } : {}),
+    ...(criteriaSnapshot ? { criteriaSnapshot } : {}),
     ...(pendingExecutionPlan ? { pendingExecutionPlan } : {}),
     ...(workspace
       ? {
