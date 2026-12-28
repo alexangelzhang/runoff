@@ -204,6 +204,52 @@ export type PipelineRuntimeConfig = {
   };
 };
 
+/** Verifier type (R0: verifiable orchestration). */
+export type VerifierType =
+  | "command"
+  | "syntax"
+  | "contract-assertion"
+  | "guardrail-scan"
+  | "review-verdict"
+  | "rubric";
+
+export const VERIFIER_TYPES: readonly VerifierType[] = [
+  "command",
+  "syntax",
+  "contract-assertion",
+  "guardrail-scan",
+  "review-verdict",
+  "rubric",
+] as const;
+
+/** Verifier types whose kind is "llm": always soft (cannot be `required: true`). */
+export const LLM_VERIFIER_TYPES: readonly VerifierType[] = ["review-verdict", "rubric"] as const;
+
+export interface VerifierConfigEntry {
+  id: string;
+  type: VerifierType;
+  /** true = hard verifier (can reject alone); false/absent = soft. `llm` types cannot be hard. */
+  required?: boolean;
+  /** Required when `type === "command"`. */
+  command?: string;
+  timeoutMs?: number;
+  /** Scope this verifier to one step; absent = run-level. */
+  step?: string;
+  /** Optional rubric override (R3 rubric grader). */
+  rubric?: string;
+}
+
+/** Completion / verifier config (R0). */
+export interface CompletionConfig {
+  verifiers?: VerifierConfigEntry[];
+  /** Global rubric markdown (R3). */
+  rubric?: string;
+  /** Weighted-score threshold when a rubric has no must-have (R3, default 0.8). */
+  rubricThreshold?: number;
+  /** Paths the generated change must not touch (R3): prefix or simple glob. */
+  protectedPaths?: string[];
+}
+
 export type PipelineConfig = {
   providers: Record<string, ProviderConfig>;
   /**
@@ -226,6 +272,8 @@ export type PipelineConfig = {
   orchestration?: OrchestrationConfig;
   /** Phase 1/8: runtime switches (cost budget, observability, A2A). */
   runtime?: PipelineRuntimeConfig;
+  /** R0: verifier gates + completion criteria (verifiable orchestration). */
+  completion?: CompletionConfig;
 };
 
 let _cachedConfig: PipelineConfig | null = null;

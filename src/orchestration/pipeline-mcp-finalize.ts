@@ -12,6 +12,8 @@ import { recordTrace, type PipelineTrace, type StepTrace } from "../observabilit
 import type { EventLog } from "./event-log.js";
 import type { PipelineHooks, PipelineEndContext } from "../pipeline/pipeline-hooks.js";
 import { buildPipelineObservation } from "./observation.js";
+import type { VerifierResult } from "../verification/types.js";
+import type { AcceptanceDecision } from "../verification/acceptance.js";
 
 export async function finalizePipelineRunResult(args: {
   traceId: string;
@@ -32,6 +34,10 @@ export async function finalizePipelineRunResult(args: {
   controlPlaneMode: "memory" | "file";
   eventLog?: EventLog;
   hooks: PipelineHooks;
+  /** R0: run-level verifier results. */
+  verifierResults?: VerifierResult[];
+  /** R0: minimal acceptance decision. */
+  acceptance?: AcceptanceDecision;
 }): Promise<PipelineResult> {
   const {
     traceId,
@@ -52,6 +58,8 @@ export async function finalizePipelineRunResult(args: {
     controlPlaneMode,
     eventLog,
     hooks,
+    verifierResults,
+    acceptance,
   } = args;
 
   const summary = costTracker.getSummary();
@@ -69,6 +77,8 @@ export async function finalizePipelineRunResult(args: {
     scopePreflight,
     resumeReusePlan,
     error: undefined,
+    verifierResults,
+    acceptance,
   };
   finalResult.observation = buildPipelineObservation({
     status: finalResult.status,
@@ -81,6 +91,8 @@ export async function finalizePipelineRunResult(args: {
     scopePreflight,
     resumeReusePlan,
     completionContract,
+    acceptance,
+    verifierResults,
   });
 
   let finalTrace: PipelineTrace = {

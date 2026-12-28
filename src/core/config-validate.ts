@@ -7,6 +7,7 @@ import {
   SKILL_DEP_PRUNE_STRATEGIES,
 } from "./a2a-config-types.js";
 import type { PipelineConfig } from "./config.js";
+import { LLM_VERIFIER_TYPES, VERIFIER_TYPES } from "./config.js";
 
 function validateProviders(providers: Record<string, unknown>): void {
   for (const [name, raw] of Object.entries(providers)) {
@@ -279,6 +280,86 @@ function validateRuntime(runtime: Record<string, unknown>): void {
   }
 }
 
+function validateCompletion(completion: Record<string, unknown>): void {
+  if (completion.verifiers !== undefined) {
+    if (!Array.isArray(completion.verifiers)) {
+      throw new Error("completion.verifiers must be an array");
+    }
+    const seen = new Set<string>();
+    completion.verifiers.forEach((raw, i) => {
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        throw new Error(`completion.verifiers[${i}] must be an object`);
+      }
+      const v = raw as Record<string, unknown>;
+      if (typeof v.id !== "string" || !v.id.trim()) {
+        throw new Error(`completion.verifiers[${i}].id must be a non-empty string`);
+      }
+      const id = v.id.trim();
+      if (id === "protected-paths") {
+        throw new Error(`completion.verifiers[${i}].id "${id}" is reserved`);
+      }
+      if (seen.has(id)) {
+        throw new Error(`completion.verifiers[${i}].id "${id}" is duplicated`);
+      }
+      seen.add(id);
+      if (typeof v.type !== "string" || !(VERIFIER_TYPES as readonly string[]).includes(v.type)) {
+        throw new Error(
+          `completion.verifiers[${i}].type must be one of: ${VERIFIER_TYPES.join(", ")}`,
+        );
+      }
+      if (v.required !== undefined && typeof v.required !== "boolean") {
+        throw new Error(`completion.verifiers[${i}].required must be a boolean`);
+      }
+      if (v.type === "command" && (typeof v.command !== "string" || !v.command.trim())) {
+        throw new Error(`completion.verifiers[${i}].command is required for type "command"`);
+      }
+      if (v.command !== undefined && typeof v.command !== "string") {
+        throw new Error(`completion.verifiers[${i}].command must be a string`);
+      }
+      if (
+        v.timeoutMs !== undefined &&
+        (typeof v.timeoutMs !== "number" ||
+          !Number.isFinite(v.timeoutMs) ||
+          v.timeoutMs <= 0 ||
+          v.timeoutMs > 600000)
+      ) {
+        throw new Error(`completion.verifiers[${i}].timeoutMs must be a positive number <= 600000`);
+      }
+      if (v.step !== undefined && (typeof v.step !== "string" || !v.step.trim())) {
+        throw new Error(`completion.verifiers[${i}].step must be a non-empty string`);
+      }
+      if (v.rubric !== undefined && typeof v.rubric !== "string") {
+        throw new Error(`completion.verifiers[${i}].rubric must be a string`);
+      }
+      if ((LLM_VERIFIER_TYPES as readonly string[]).includes(v.type as string) && v.required === true) {
+        throw new Error(
+          `completion.verifiers[${i}].required: "${String(v.type)}" is an llm verifier and cannot be hard`,
+        );
+      }
+    });
+  }
+  if (completion.rubric !== undefined && typeof completion.rubric !== "string") {
+    throw new Error("completion.rubric must be a string");
+  }
+  if (
+    completion.rubricThreshold !== undefined &&
+    (typeof completion.rubricThreshold !== "number" ||
+      !Number.isFinite(completion.rubricThreshold) ||
+      completion.rubricThreshold < 0 ||
+      completion.rubricThreshold > 1)
+  ) {
+    throw new Error("completion.rubricThreshold must be a number between 0 and 1");
+  }
+  if (completion.protectedPaths !== undefined) {
+    if (
+      !Array.isArray(completion.protectedPaths) ||
+      !completion.protectedPaths.every((p) => typeof p === "string" && p.trim().length > 0)
+    ) {
+      throw new Error("completion.protectedPaths must be an array of non-empty strings");
+    }
+  }
+}
+
 /**
  * Deep validation for pipeline configuration.
  * (Wave 5: Strict Schema & DAG integrity)
@@ -303,6 +384,12 @@ export function validateConfig(config: unknown): config is PipelineConfig {
   if (c.runtime !== undefined) {
     if (typeof c.runtime !== "object" || c.runtime === null || Array.isArray(c.runtime)) throw new Error("runtime must be an object");
     validateRuntime(c.runtime as Record<string, unknown>);
+  }
+  if (c.completion !== undefined) {
+    if (typeof c.completion !== "object" || c.completion === null || Array.isArray(c.completion)) {
+      throw new Error("completion must be an object");
+    }
+    validateCompletion(c.completion as Record<string, unknown>);
   }
   return true;
 }

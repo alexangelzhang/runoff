@@ -528,6 +528,8 @@ export function buildPipelineObservation(input: {
   scopePreflight?: ScopePreflightReport;
   resumeReusePlan?: ResumeReusePlanReport;
   completionContract?: import("../core/state.js").CompletionContract;
+  acceptance?: import("../verification/acceptance.js").AcceptanceDecision;
+  verifierResults?: import("../verification/types.js").VerifierResult[];
 }): PipelineObservation {
   const evidence: string[] = [`traceId=${input.traceId}`];
   if (input.checkpointFile) evidence.push(`checkpoint=${input.checkpointFile}`);
@@ -539,6 +541,9 @@ export function buildPipelineObservation(input: {
     evidence.push(
       `resumeReusePlan=rerun:${input.resumeReusePlan.summary.rerun},skipped:${input.resumeReusePlan.summary.skipped}`,
     );
+  }
+  if (input.acceptance) {
+    evidence.push(`acceptance=${input.acceptance.outcome}(${input.acceptance.authority})`);
   }
   const contractSummary = summarizeCompletionContract(input.completionContract);
   if (contractSummary) evidence.push(`completionContract=${contractSummary}`);
@@ -638,5 +643,13 @@ export function buildPipelineObservation(input: {
     contextRefs,
     loopAction,
     nextHint: pipelineNextHint(input.status, loopAction),
+    acceptance: input.acceptance,
+    verifierResults: input.verifierResults?.length
+      ? input.verifierResults.map((result) => ({
+          id: result.verifierId,
+          kind: result.kind,
+          verdict: result.verdict,
+        }))
+      : undefined,
   };
 }

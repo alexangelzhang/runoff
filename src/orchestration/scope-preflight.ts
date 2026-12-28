@@ -249,7 +249,12 @@ export function runScopePreflight(input: {
     add(checks, "docUpdates", "pass", "No documentation-update intent was detected in prompt/context/criteria.");
   }
 
-  const verificationCommand = input.overrides?.verificationCommand;
+  const configuredCommandVerifier = input.config.completion?.verifiers?.find(
+    (entry) =>
+      entry.type === "command" && typeof entry.command === "string" && entry.command.trim().length > 0,
+  );
+  const verificationCommand =
+    input.overrides?.verificationCommand ?? configuredCommandVerifier?.command?.trim();
   const requireVerification =
     input.overrides?.requireVerificationCommand === true ||
     cfg?.requireVerificationCommand === true;

@@ -29,6 +29,14 @@ import { disposeRegistryTracked, emitRegistryRegistered } from "./agent-lifecycl
 import { buildAgentToolRegistry, type AgentToolRegistry } from "./agent-tools.js";
 import { normalizeAgentConfig } from "./compat.js";
 import { logger } from "../core/logger.js";
+import type { SessionWorkspace } from "../runtime/workspace.js";
+import { evaluateAcceptance, type AcceptanceDecision } from "../verification/acceptance.js";
+import {
+  configuredVerifiers,
+  hasConfiguredVerifiers,
+  runConfiguredVerifiers,
+} from "../verification/run-verifiers.js";
+import type { VerifierChange, VerifierResult } from "../verification/types.js";
 
 export function createPipelineCostTracker(config: PipelineConfig): CostTracker | CostGovernor {
   const budget = config.runtime?.costBudgetUSD;
@@ -46,6 +54,8 @@ export type PipelineExecutionOptions = PipelineDAGLoopOptions & {
   skipPlanApproval?: boolean;
   /** Populated when `orchestration.useAgentTools` is true. */
   agentTools?: AgentToolRegistry;
+  /** Session worktree (when agent-write steps run) — read by run-level verifiers before apply. */
+  workspace?: SessionWorkspace;
 };
 
 export type PlanGateResult = {
@@ -53,6 +63,12 @@ export type PlanGateResult = {
   completedRounds: number;
   endRound: number;
   pendingExecutionPlan?: ExecutionPlan;
+};
+
+/** `runPipelineExecution` result: plan-gate fields plus R0 verifier/acceptance outputs. */
+export type PipelineExecutionResult = PlanGateResult & {
+  verifierResults?: VerifierResult[];
+  acceptance?: AcceptanceDecision;
 };
 
 function buildOrchestrationContext(opts: PipelineExecutionOptions): OrchestrationContext {
@@ -173,9 +189,73 @@ export async function runPipelineOrchestratorLoop(
   }
 }
 
+type PipelineLoopResult = Awaited<ReturnType<typeof runPipelineDAGLoop>>;
+
+async function collectVerifierChange(opts: PipelineExecutionOptions): Promise<VerifierChange> {
+  let change: VerifierChange = { workDir: opts.effectiveWorkDir ?? opts.workDir };
+  const workspace = opts.workspace;
+  if (workspace) {
+    try {
+      const patch = await workspace.collectPatch();
+      change = {
+        ...change,
+        diff: patch.patch.toString("utf8"),
+        files: [...patch.filesModified],
+        baseRef: workspace.baseRef,
+      };
+    } catch (err: unknown) {
+      logger.warn(
+        "orchestrator",
+        `verifier change snapshot failed: ${err instanceof Error ? err.message : String(err)}`,
+      );
+    }
+  }
+  if (!change.files || change.files.length === 0) {
+    const files = new Set<string>();
+    for (const stepResult of Object.values(opts.state.stepResults)) {
+      for (const file of stepResult.filesModified ?? []) files.add(file);
+    }
+    change.files = [...files];
+  }
+  return change;
+}
+
+/**
+ * R0 post-loop gate: run run-level verifiers on an approved run and evaluate the minimal
+ * acceptance decision. Hard fail → `finalStatus: "failed"`; no verifier config → trace untouched.
+ */
+async function applyConfiguredVerifiersAndAcceptance(
+  opts: PipelineExecutionOptions,
+  loopResult: PipelineLoopResult,
+): Promise<PipelineExecutionResult> {
+  if (loopResult.finalStatus !== "approved" || !hasConfiguredVerifiers(opts.runtimeConfig)) {
+    return loopResult;
+  }
+  const change = await collectVerifierChange(opts);
+  const verifierResults = await runConfiguredVerifiers({
+    config: opts.runtimeConfig,
+    runId: opts.traceId,
+    stepResults: opts.state.stepResults,
+    completionContract: opts.state.completionContract ?? opts.completionContract,
+    reviewStepName: opts.reviewStepName ?? resolveReviewStepName(opts.runtimeConfig),
+    workDir: change.workDir,
+    change,
+    round: loopResult.endRound,
+    signal: opts.signal,
+  });
+  const acceptance = evaluateAcceptance({
+    verifierResults,
+    verifierConfigs: configuredVerifiers(opts.runtimeConfig),
+  });
+  opts.state.verifierResults = verifierResults;
+  opts.state.acceptance = acceptance;
+  const finalStatus = acceptance.outcome === "reject" ? "failed" : loopResult.finalStatus;
+  return { ...loopResult, finalStatus, verifierResults, acceptance };
+}
+
 export async function runPipelineExecution(
   opts: PipelineExecutionOptions,
-): Promise<{ finalStatus: PipelineStatus; completedRounds: number; endRound: number; pendingExecutionPlan?: ExecutionPlan }> {
+): Promise<PipelineExecutionResult> {
   const resolved = await createAndGatePlan(opts);
   if (!isExecutionResolvedPlan(resolved)) {
     return resolved;
@@ -206,7 +286,8 @@ export async function runPipelineExecution(
     emitRegistryRegistered(registry, opts.eventLog, opts.traceId);
   }
   try {
-    return await runPipelineDAGLoop(loopOpts);
+    const loopResult = await runPipelineDAGLoop(loopOpts);
+    return await applyConfiguredVerifiersAndAcceptance(opts, loopResult);
   } finally {
     if (opts.eventLog) {
       disposeRegistryTracked(registry, opts.eventLog, opts.traceId);

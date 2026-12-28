@@ -9,6 +9,7 @@ import type { StepTrace } from "../observability/trace.js";
 import { recordPipelineStepCost, type PipelineCostAccumulator } from "../routing/pricing.js";
 import { ensureWorkDirForStep } from "../runtime/pipeline-workdir.js";
 import { logger } from "../core/logger.js";
+import { hasStepScopedVerifiers, runConfiguredVerifiers } from "../verification/run-verifiers.js";
 import { applyRaceSession, abortRaceSession } from "../runtime/race-finalize.js";
 import type { SchedulerContext, StepOutcome } from "./step-execution.js";
 import type { ExecutionGovernance } from "./execution-governance.js";
@@ -663,6 +664,28 @@ export async function runPipelineDAGLoop(
           // Step-level durability hook: state already includes this step result.
           if (opts.onStepOutcome) {
             await opts.onStepOutcome({ stepName, round, stepResult });
+          }
+
+          // R0: step-scoped verifiers (`verifier.step === stepName`).
+          if (hasStepScopedVerifiers(runtimeConfig, stepName)) {
+            const scopedResults = await runConfiguredVerifiers({
+              config: runtimeConfig,
+              runId: traceId,
+              stepResults: state.stepResults,
+              completionContract: state.completionContract,
+              reviewStepName,
+              workDir: effectiveWorkDir,
+              change: {
+                workDir: effectiveWorkDir,
+                files: stepResult.filesModified ? [...stepResult.filesModified] : undefined,
+              },
+              round,
+              stepName,
+              signal,
+            });
+            if (scopedResults.length > 0) {
+              store.setStepVerifierResults(stepName, scopedResults);
+            }
           }
 
           if (!response.failed && outcome.nextSteps && Array.isArray(outcome.nextSteps)) {

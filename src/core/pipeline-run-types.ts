@@ -65,6 +65,10 @@ export interface PipelineResult {
   error?: string;
   /** Non-fatal warnings (trace persist, enrichment, etc.). */
   warnings?: string[];
+  /** R0: verifier results for this run (run-level entries; step-scoped results live on StepResult). */
+  verifierResults?: import("../verification/types.js").VerifierResult[];
+  /** R0: minimal acceptance decision derived from verifier results. */
+  acceptance?: import("../verification/acceptance.js").AcceptanceDecision;
   /**
    * Relevant historical race patterns retrieved at judge-pause time.
    * Each entry traces back to a specific past run via evidenceTraceId,
@@ -104,6 +108,14 @@ export interface PipelineObservation {
   /** Machine-readable host loop control (continue / stop / escalate). */
   loopAction?: "continue" | "stop_loop" | "escalate_human";
   nextHint?: string;
+  /** R0: minimal acceptance decision derived from verifier results. */
+  acceptance?: import("../verification/acceptance.js").AcceptanceDecision;
+  /** R0: compact verifier verdicts for host consumption. */
+  verifierResults?: Array<{
+    id: string;
+    kind: import("../verification/types.js").VerifierKind;
+    verdict: import("../verification/types.js").VerifierVerdict;
+  }>;
 }
 
 export type {

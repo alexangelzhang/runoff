@@ -136,6 +136,8 @@ export interface StepResult {
   contractAssertionCoverage?: ContractAssertionCoverage;
   /** Review-step worktree integrity: mutation is reverted and cannot verify claims. */
   workspaceIntegrity?: "clean" | "violation";
+  /** R0: step-scoped verifier results (`verifier.step === this step`). */
+  verifierResults?: import("../verification/types.js").VerifierResult[];
 }
 
 export interface StepObservationArtifactRef {

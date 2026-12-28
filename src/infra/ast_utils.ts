@@ -9,9 +9,18 @@ function getParseDiagnostics(sourceFile: ts.SourceFile): readonly ts.Diagnostic[
   return pd ?? [];
 }
 
+function scriptKindForFile(fileName: string): ts.ScriptKind {
+  const lower = fileName.toLowerCase();
+  if (lower.endsWith(".tsx")) return ts.ScriptKind.TSX;
+  if (lower.endsWith(".jsx")) return ts.ScriptKind.JSX;
+  if (lower.endsWith(".js") || lower.endsWith(".mjs") || lower.endsWith(".cjs")) return ts.ScriptKind.JS;
+  return ts.ScriptKind.TS;
+}
+
 /**
  * Fast syntax validation for TS/JS code snippets.
  * Returns true if the code is syntactically correct.
+ * Picks the parser's ScriptKind from the file extension so JSX in `.tsx`/`.jsx` parses.
  */
 export function isSyntaxValid(code: string, fileName: string = "candidate.ts"): boolean {
   try {
@@ -20,7 +29,7 @@ export function isSyntaxValid(code: string, fileName: string = "candidate.ts"): 
       code,
       ts.ScriptTarget.Latest,
       true,
-      ts.ScriptKind.TS
+      scriptKindForFile(fileName)
     );
 
     const diagnostics = getParseDiagnostics(sourceFile);

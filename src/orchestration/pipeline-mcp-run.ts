@@ -312,6 +312,7 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
       context: effectiveContext,
       workDir,
       effectiveWorkDir,
+      workspace: workspace ?? undefined,
       acceptanceCriteria,
       verifyResults,
       completionContract,
@@ -466,6 +467,8 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
       controlPlaneMode: controlPlane.mode,
       eventLog: controlPlane.eventLog,
       hooks,
+      verifierResults: runState.verifierResults,
+      acceptance: runState.acceptance,
     });
 
     await saveCheckpoint(sessionId, checkpointSnapshot(Math.min(endRound, maxRounds), finalStatus));

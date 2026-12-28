@@ -51,6 +51,10 @@ export type MutablePipelineRunState = {
   sharedContext?: SharedContext;
   /** Session completion contract; updated after generator/evaluator steps. */
   completionContract?: CompletionContract;
+  /** R0: run-level verifier results (run-scoped entries). */
+  verifierResults?: import("../verification/types.js").VerifierResult[];
+  /** R0: minimal acceptance judgment derived from verifier results. */
+  acceptance?: import("../verification/acceptance.js").AcceptanceDecision;
 };
 
 export class PipelineRunStateStore {
@@ -165,6 +169,12 @@ export class PipelineRunStateStore {
     const from = this.state.stepResults[stepName]?.status ?? "running";
     assertStepTransition(from, result.status, stepName);
     this.state.stepResults[stepName] = result;
+  }
+
+  /** R0: attach step-scoped verifier results to an already-applied step result. */
+  setStepVerifierResults(stepName: string, results: import("../verification/types.js").VerifierResult[]): void {
+    const existing = this.state.stepResults[stepName];
+    if (existing) existing.verifierResults = results;
   }
 
   pushTrace(trace: StepTrace): void {
