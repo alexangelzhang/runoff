@@ -59,6 +59,8 @@ export type MutablePipelineRunState = {
   criteriaSnapshot?: import("../verification/criteria-snapshot.js").CriteriaSnapshot;
   /** R3: commit-gate counter for a gate-parked run. */
   commitGate?: import("../verification/stamp.js").CommitGateState;
+  /** R4: rollback record (applied / not_applied / rolled_back / failed). */
+  rollback?: import("../verification/rollback.js").RollbackRecord;
 };
 
 export class PipelineRunStateStore {

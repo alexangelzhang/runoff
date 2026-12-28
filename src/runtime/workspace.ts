@@ -359,3 +359,73 @@ export async function enforceWorktreeReadOnly(
 ): Promise<EvaluatorReadOnlyResult> {
   return SessionWorkspace.enforceReadOnly(workDir, snapshot);
 }
+
+export interface RevertPatchResult {
+  ok: boolean;
+  error?: string;
+  conflicts?: string[];
+}
+
+/**
+ * R4: reverse a previously applied patch in the source repo (`git apply --reverse`).
+ * Delegates to `workspace_manager.py revert` (repo lock + reverse `--check` + apply).
+ */
+export async function revertWorkspacePatch(args: {
+  repoRoot: string;
+  patchPath: string;
+  sharedLockKey?: string;
+}): Promise<RevertPatchResult> {
+  const cliArgs = [
+    SCRIPT_PATH,
+    "revert",
+    "--repo",
+    args.repoRoot,
+    "--patch-file",
+    args.patchPath,
+    "--owner-pid",
+    String(process.pid),
+  ];
+  if (args.sharedLockKey) cliArgs.push("--shared-lock-key", args.sharedLockKey);
+
+  let stdout = "";
+  try {
+    const result = await execFileAsync("python3", cliArgs, { maxBuffer: 10 * 1024 * 1024 });
+    stdout = typeof result.stdout === "string" ? result.stdout : "";
+  } catch (e: unknown) {
+    if (typeof e === "object" && e !== null && "stdout" in e) {
+      const o = (e as { stdout?: unknown }).stdout;
+      if (typeof o === "string") stdout = o;
+    }
+    if (!stdout) {
+      const stderr =
+        typeof e === "object" && e !== null && "stderr" in e
+          ? String((e as { stderr?: unknown }).stderr ?? "")
+          : "";
+      const message = e instanceof Error ? e.message : String(e);
+      return { ok: false, error: formatWorkspacePythonError(stderr || message) };
+    }
+  }
+
+  const text = stdout.trim();
+  if (!text) return { ok: false, error: "Empty response from python workspace_revert" };
+  const lines = text.split("\n");
+  for (let i = lines.length - 1; i >= 0; i--) {
+    try {
+      const parsed: unknown = JSON.parse(lines[i]!);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) continue;
+      const rec = parsed as Record<string, unknown>;
+      if (rec.status === "ok") return { ok: true };
+      const conflicts = Array.isArray(rec.conflicts)
+        ? rec.conflicts.filter((item): item is string => typeof item === "string")
+        : undefined;
+      return {
+        ok: false,
+        error: typeof rec.error === "string" ? rec.error : "revert failed",
+        ...(conflicts && conflicts.length > 0 ? { conflicts } : {}),
+      };
+    } catch {
+      // try the previous line
+    }
+  }
+  return { ok: false, error: text };
+}

@@ -59,6 +59,8 @@ import {
   rebuildEvidenceBundleFromTrace,
   writeEvidenceBundle,
 } from "../../../src/verification/evidence-bundle.js";
+import { revertWorkspacePatch } from "../../../src/runtime/workspace.js";
+import { sha256File, type RollbackRecord } from "../../../src/verification/rollback.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 
@@ -90,6 +92,7 @@ Usage:
   pipeline runs list [--status <status>] [--session-id <id>] [--limit <n>] [--json]
   pipeline runs show <runId> [--json]
   pipeline evidence <runId> [--json] [--out <file>]
+  pipeline rollback <runId>
   pipeline run --prompt <text> --work-dir <git-repo> [--override-commit-gate <reason>]
 
 Examples:
@@ -295,6 +298,10 @@ function parseArgs(argv: string[]): CliArgs {
     positionalConsumed = 1;
   }
   if (out.command === "evidence" && argv[1] && !argv[1].startsWith("-")) {
+    out.traceId = argv[1];
+    positionalConsumed = 1;
+  }
+  if (out.command === "rollback" && argv[1] && !argv[1].startsWith("-")) {
     out.traceId = argv[1];
     positionalConsumed = 1;
   }
@@ -835,6 +842,99 @@ function cmdEvidence(args: CliArgs): void {
   console.log(`Evidence bundle: ${targetPath}`);
 }
 
+async function cmdRollback(args: CliArgs): Promise<void> {
+  const runId = args.traceId ?? args.runId;
+  if (!runId) {
+    console.error("Usage: runoff rollback <runId>");
+    process.exit(1);
+    return;
+  }
+  const bundle = loadEvidenceBundle(runId);
+  if (!bundle) {
+    console.error(`No evidence bundle for run "${runId}".`);
+    process.exit(1);
+    return;
+  }
+  const record = bundle.rollback;
+  if (!record) {
+    console.error(`Run "${runId}" has no rollback record.`);
+    process.exit(1);
+    return;
+  }
+  if (record.status === "rolled_back") {
+    console.log(`Run ${runId} is already rolled back.`);
+    return;
+  }
+  if (record.status === "failed") {
+    console.error(`Run ${runId} rollback previously failed: ${record.reason}`);
+    process.exit(1);
+    return;
+  }
+
+  const at = new Date().toISOString();
+  let next: RollbackRecord;
+  if (record.status === "not_applied") {
+    next = {
+      ...record,
+      status: "rolled_back",
+      reason: "no applied patch; nothing to revert",
+      at,
+    };
+  } else {
+    const patchPath = record.appliedPatchRef;
+    if (!patchPath || !existsSync(patchPath)) {
+      next = {
+        ...record,
+        status: "failed",
+        reason: `patch file missing: ${patchPath ?? "(none)"}`,
+        at,
+      };
+    } else {
+      const expected = bundle.change.patchSha256;
+      const actual = sha256File(patchPath);
+      if (expected && actual !== expected) {
+        next = {
+          ...record,
+          status: "failed",
+          reason: `patch sha256 mismatch (expected ${expected}, got ${actual ?? "unreadable"})`,
+          at,
+        };
+      } else if (!bundle.change.repoRoot) {
+        next = {
+          ...record,
+          status: "failed",
+          reason: "bundle has no repoRoot; cannot revert the applied patch",
+          at,
+        };
+      } else {
+        const result = await revertWorkspacePatch({
+          repoRoot: bundle.change.repoRoot,
+          patchPath,
+        });
+        next = result.ok
+          ? { ...record, status: "rolled_back", reason: "reverted applied patch", at }
+          : {
+              ...record,
+              status: "failed",
+              reason: `revert failed: ${result.error ?? "unknown error"}${
+                result.conflicts?.length ? `; conflicts: ${result.conflicts.join(", ")}` : ""
+              }`,
+              at,
+            };
+      }
+    }
+  }
+
+  bundle.rollback = next;
+  writeEvidenceBundle(bundle);
+  if (next.status === "rolled_back") {
+    console.log(`Rolled back run ${runId}: ${next.reason}`);
+  } else {
+    console.error(`Rollback failed for run ${runId}: ${next.reason}`);
+    process.exit(1);
+  }
+}
+
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   if (args.command === "help" || args.command === "--help") {
@@ -883,6 +983,10 @@ async function main(): Promise<void> {
   }
   if (args.command === "evidence") {
     cmdEvidence(args);
+    return;
+  }
+  if (args.command === "rollback") {
+    await cmdRollback(args);
     return;
   }
   if (args.command === "observability" && args.sub === "ui") {

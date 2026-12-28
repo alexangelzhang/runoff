@@ -437,6 +437,8 @@ export interface PipelineState {
   verifierResults?: import("../verification/types.js").VerifierResult[];
   /** R3: commit-gate counter for a gate-parked run. */
   commitGate?: import("../verification/stamp.js").CommitGateState;
+  /** R4: rollback record (applied / not_applied / rolled_back / failed). */
+  rollback?: import("../verification/rollback.js").RollbackRecord;
 }
 
 function getCheckpointFile(sessionId: string): string {

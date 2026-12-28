@@ -60,6 +60,7 @@ import {
   writeVerificationStamp,
   type VerificationStamp,
 } from "../verification/stamp.js";
+import { buildRollbackRecord } from "../verification/rollback.js";
 
 export type PipelineRunParams = PipelineParams & { signal?: AbortSignal };
 
@@ -79,6 +80,7 @@ async function captureEvidenceChange(
       const written = writeEvidencePatch(runId, patch.patch);
       return {
         baseRef: workspace.baseRef,
+        repoRoot: workspace.repoRoot,
         filesModified: [...patch.filesModified].sort(),
         diffStat: patch.diffStat,
         patchRef: written.path,
@@ -345,6 +347,7 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
       acceptance: runState.acceptance,
       verifierResults: runState.verifierResults,
       commitGate: runState.commitGate,
+      rollback: runState.rollback,
     });
 
   try {
@@ -559,6 +562,7 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
 
     // R1: capture the change snapshot (files + recorded patch) before the worktree is destroyed.
     const evidenceChange = await captureEvidenceChange(traceId, workspace, runState.stepResults);
+    const preApplyStatus = finalStatus;
 
     if (workspace) {
       const applyResult = await applyApprovedPipelineWorkspace({
@@ -594,6 +598,21 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
         await releasePausedPipelineWorkspace(workspace, signal);
       }
     }
+
+    // R4: rollback record — `applied` when an approved run applied its patch to the source repo.
+    const appliedToRepo =
+      preApplyStatus === "approved" &&
+      finalStatus === "approved" &&
+      evidenceChange.patchRef !== undefined;
+    runState.rollback = buildRollbackRecord({
+      runId: traceId,
+      status: appliedToRepo ? "applied" : "not_applied",
+      ...(evidenceChange.baseRef ? { baseRef: evidenceChange.baseRef } : {}),
+      ...(appliedToRepo && evidenceChange.patchRef ? { appliedPatchRef: evidenceChange.patchRef } : {}),
+      reason: appliedToRepo
+        ? "workspace applied to source repo"
+        : `run ended ${finalStatus}; no workspace change applied`,
+    });
 
     const finalResult = await finalizePipelineRunResult({
       traceId,
@@ -656,6 +675,7 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
           models: [...models].sort(),
         },
         verificationStamp,
+        rollback: runState.rollback,
       });
       writeEvidenceBundle(bundle);
       runState.criteriaSnapshot = runState.criteriaSnapshot ?? criteriaSnapshot;

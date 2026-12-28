@@ -59,6 +59,7 @@ export function buildPipelineCheckpointState(args: {
   acceptance?: import("../verification/acceptance.js").AcceptanceDecision;
   verifierResults?: import("../verification/types.js").VerifierResult[];
   commitGate?: import("../verification/stamp.js").CommitGateState;
+  rollback?: import("../verification/rollback.js").RollbackRecord;
 }): PipelineState {
   const {
     sessionId,
@@ -86,6 +87,7 @@ export function buildPipelineCheckpointState(args: {
     acceptance,
     verifierResults,
     commitGate,
+    rollback,
   } = args;
 
   return {
@@ -113,6 +115,7 @@ export function buildPipelineCheckpointState(args: {
     ...(acceptance ? { acceptance } : {}),
     ...(verifierResults?.length ? { verifierResults } : {}),
     ...(commitGate ? { commitGate } : {}),
+    ...(rollback ? { rollback } : {}),
     ...(pendingExecutionPlan ? { pendingExecutionPlan } : {}),
     ...(workspace
       ? {

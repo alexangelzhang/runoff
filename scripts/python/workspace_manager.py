@@ -18,6 +18,7 @@ import errno
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -439,6 +440,75 @@ def do_apply(args):
         if acquired_here:
             lock.release(args.owner_pid)
 
+def _parse_revert_conflicts(stderr):
+    """Extract conflicting file paths from `git apply --reverse --check` stderr."""
+    files = []
+    seen = set()
+    for line in stderr.splitlines():
+        m = re.match(r"error: patch failed: (.+?):\d+", line)
+        if not m:
+            m = re.match(r"error: (.+?): (?:patch does not apply|No such file or directory)", line)
+        if m:
+            path = m.group(1).strip()
+            if path and path not in seen:
+                seen.add(path)
+                files.append(path)
+    return files
+
+
+def do_revert(args):
+    """Reverse a previously applied patch: `git apply --reverse --check`, then `git apply --reverse`."""
+    repo_root = args.repo
+    lock = RepoLock(repo_root, args.shared_lock_key)
+    acquired_here = False
+    try:
+        if not lock.is_held_by(args.owner_pid):
+            lock.acquire(args.owner_pid, timeout=30)
+            acquired_here = True
+    except Exception as e:
+        sys.stdout.write(json.dumps({"error": str(e)}))
+        sys.exit(1)
+
+    try:
+        with open(args.patch_file, "rb") as f:
+            patch_bytes = f.read()
+
+        if not patch_bytes:
+            sys.stdout.write(json.dumps({"status": "ok"}))
+            return
+
+        check = subprocess.run(
+            ["git", "apply", "--binary", "--reverse", "--check", args.patch_file],
+            cwd=repo_root,
+            capture_output=True,
+        )
+        if check.returncode != 0:
+            stderr = check.stderr.decode("utf-8", "ignore").strip()
+            sys.stdout.write(json.dumps({
+                "status": "failed",
+                "error": stderr or "patch does not reverse cleanly",
+                "conflicts": _parse_revert_conflicts(stderr),
+            }))
+            sys.exit(1)
+
+        subprocess.run(
+            ["git", "apply", "--binary", "--reverse", args.patch_file],
+            cwd=repo_root,
+            check=True,
+            capture_output=True,
+        )
+        sys.stdout.write(json.dumps({"status": "ok"}))
+    except subprocess.CalledProcessError as e:
+        sys.stdout.write(json.dumps({"error": e.stderr.decode('utf-8', 'ignore')}))
+        sys.exit(1)
+    except Exception as e:
+        sys.stdout.write(json.dumps({"error": str(e)}))
+        sys.exit(1)
+    finally:
+        if acquired_here:
+            lock.release(args.owner_pid)
+
+
 def do_destroy(args):
     repo_root = args.repo
     worktree_path = args.worktree
@@ -501,6 +571,13 @@ def main():
     p_apply.add_argument("--owner-pid", type=int, required=True)
     p_apply.add_argument("--shared-lock-key", default="")
     p_apply.set_defaults(func=do_apply)
+
+    p_revert = subparsers.add_parser("revert")
+    p_revert.add_argument("--repo", required=True)
+    p_revert.add_argument("--patch-file", required=True)
+    p_revert.add_argument("--owner-pid", type=int, required=True)
+    p_revert.add_argument("--shared-lock-key", default="")
+    p_revert.set_defaults(func=do_revert)
     
     p_destroy = subparsers.add_parser("destroy")
     p_destroy.add_argument("--repo", required=True)

@@ -17,10 +17,13 @@ import type { PipelineTrace } from "../observability/trace.js";
 import type { AcceptanceDecision } from "./acceptance.js";
 import { buildCriteriaSnapshot, canonicalJson, type CriteriaSnapshot } from "./criteria-snapshot.js";
 import type { VerificationStamp } from "./stamp.js";
+import type { RollbackRecord } from "./rollback.js";
 import type { VerifierResult } from "./types.js";
 
 export interface EvidenceBundleChange {
   baseRef?: string;
+  /** R4: source repo root (needed by `runoff rollback` to revert the applied patch). */
+  repoRoot?: string;
   filesModified: string[];
   diffStat?: string;
   patchRef?: string;
@@ -71,6 +74,8 @@ export interface EvidenceBundle {
   integrity?: EvidenceBundleIntegrity;
   /** R3: verification stamp for this run (mirrors `~/.runoff/verification/<runId>.json`). */
   verificationStamp?: VerificationStamp;
+  /** R4: rollback record (applied / not_applied / rolled_back / failed). */
+  rollback?: RollbackRecord;
 }
 
 export interface BuildEvidenceBundleInput {
@@ -87,6 +92,7 @@ export interface BuildEvidenceBundleInput {
   eventLogCursor?: number;
   provenance: EvidenceBundleProvenance;
   verificationStamp?: VerificationStamp;
+  rollback?: RollbackRecord;
 }
 
 function redactValue<T>(value: T): T {
@@ -135,6 +141,7 @@ export function buildEvidenceBundle(input: BuildEvidenceBundleInput): EvidenceBu
   const filesModified = [...(input.change?.filesModified ?? [...derivedFiles])].sort();
   const change: EvidenceBundleChange = {
     ...(input.change?.baseRef !== undefined ? { baseRef: input.change.baseRef } : {}),
+    ...(input.change?.repoRoot !== undefined ? { repoRoot: input.change.repoRoot } : {}),
     filesModified,
     ...(input.change?.diffStat !== undefined ? { diffStat: input.change.diffStat } : {}),
     ...(input.change?.patchRef !== undefined ? { patchRef: input.change.patchRef } : {}),
@@ -158,6 +165,7 @@ export function buildEvidenceBundle(input: BuildEvidenceBundleInput): EvidenceBu
     ...(input.eventLogCursor !== undefined ? { eventLogCursor: input.eventLogCursor } : {}),
     provenance: input.provenance,
     ...(input.verificationStamp ? { verificationStamp: input.verificationStamp } : {}),
+    ...(input.rollback ? { rollback: input.rollback } : {}),
     ...(missingRefs.length > 0 ? { integrity: { missingRefs: [...missingRefs].sort() } } : {}),
   };
   return redactValue(bundle);
