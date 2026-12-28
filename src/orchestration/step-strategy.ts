@@ -74,6 +74,7 @@ export function buildStructuredPromptForStep(
     spec: effective.spec,
     round: effective.round,
     lastReviewFeedback: effective.lastReviewFeedback,
+    verificationFeedback: effective.verificationFeedback,
     previousContent: getCandidateContent(effective.candidate),
     previousContentLabel: getCandidateContentLabel(effective.candidate),
     context: effective.context,

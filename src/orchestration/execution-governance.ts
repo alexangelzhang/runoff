@@ -193,6 +193,7 @@ export function schedulerContextToAgentTask(
     acceptanceCriteria: ctx.acceptanceCriteria,
     verifyResults: ctx.verifyResults,
     lastReviewFeedback: ctx.lastReviewFeedback,
+    verificationFeedback: ctx.verificationFeedback,
     context: ctx.context,
     rubric: resolveRubricText(config?.completion?.rubric, ctx.workDir),
   });

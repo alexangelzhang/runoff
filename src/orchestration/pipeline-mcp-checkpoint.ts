@@ -58,6 +58,7 @@ export function buildPipelineCheckpointState(args: {
   criteriaSnapshot?: import("../verification/criteria-snapshot.js").CriteriaSnapshot;
   acceptance?: import("../verification/acceptance.js").AcceptanceDecision;
   verifierResults?: import("../verification/types.js").VerifierResult[];
+  verificationFeedback?: PipelineState["verificationFeedback"];
   commitGate?: import("../verification/stamp.js").CommitGateState;
   rollback?: import("../verification/rollback.js").RollbackRecord;
 }): PipelineState {
@@ -86,6 +87,7 @@ export function buildPipelineCheckpointState(args: {
     criteriaSnapshot,
     acceptance,
     verifierResults,
+    verificationFeedback,
     commitGate,
     rollback,
   } = args;
@@ -114,6 +116,7 @@ export function buildPipelineCheckpointState(args: {
     ...(criteriaSnapshot ? { criteriaSnapshot } : {}),
     ...(acceptance ? { acceptance } : {}),
     ...(verifierResults?.length ? { verifierResults } : {}),
+    ...(verificationFeedback ? { verificationFeedback } : {}),
     ...(commitGate ? { commitGate } : {}),
     ...(rollback ? { rollback } : {}),
     ...(pendingExecutionPlan ? { pendingExecutionPlan } : {}),

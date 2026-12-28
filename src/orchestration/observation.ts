@@ -23,6 +23,7 @@ import {
 import { summarizeCompletionContract } from "./completion-contract.js";
 import { evaluateContractCoverage } from "./contract-verdict-mapping.js";
 import { evaluateLoopControl } from "./loop-control.js";
+import { formatVerificationFeedback } from "../verification/feedback.js";
 import type { Artifact } from "./artifacts.js";
 
 function artifactSummary(artifact: Artifact): string | undefined {
@@ -530,6 +531,7 @@ export function buildPipelineObservation(input: {
   completionContract?: import("../core/state.js").CompletionContract;
   acceptance?: import("../verification/acceptance.js").AcceptanceDecision;
   verifierResults?: import("../verification/types.js").VerifierResult[];
+  verificationFeedback?: import("../verification/feedback.js").VerificationFeedback;
 }): PipelineObservation {
   const evidence: string[] = [`traceId=${input.traceId}`];
   if (input.checkpointFile) evidence.push(`checkpoint=${input.checkpointFile}`);
@@ -544,6 +546,9 @@ export function buildPipelineObservation(input: {
   }
   if (input.acceptance) {
     evidence.push(`acceptance=${input.acceptance.outcome}(${input.acceptance.authority})`);
+  }
+  if (input.verificationFeedback) {
+    evidence.push(`verificationFeedback=${input.verificationFeedback.items.length}`);
   }
   const contractSummary = summarizeCompletionContract(input.completionContract);
   if (contractSummary) evidence.push(`completionContract=${contractSummary}`);
@@ -613,6 +618,9 @@ export function buildPipelineObservation(input: {
     round: input.rounds,
     stepResults: input.stepResults,
     contractCoverage: input.completionContract?.latestAssertionCoverage,
+    verificationFeedback: input.verificationFeedback
+      ? formatVerificationFeedback(input.verificationFeedback)
+      : undefined,
   }).action;
 
   const contextRefs = aggregatePipelineContextRefs(input.stepResults);
@@ -651,5 +659,6 @@ export function buildPipelineObservation(input: {
           verdict: result.verdict,
         }))
       : undefined,
+    ...(input.verificationFeedback ? { verificationFeedback: input.verificationFeedback } : {}),
   };
 }

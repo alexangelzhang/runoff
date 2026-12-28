@@ -18,6 +18,7 @@ import {
 import { SessionWorkspace } from "./workspace.js";
 import { getPipelineMemory } from "../memory/pipeline-memory.js";
 import { runDreamifyTune } from "../dreamify/dreamify-tuner.js";
+import { buildCandidateContrast, writeCandidateContrast } from "../verification/candidate-contrast.js";
 
 const GIT_APPLY_TIMEOUT_MS = 120_000;
 const PICKS_RETUNE_EVERY = 10;
@@ -384,6 +385,16 @@ export async function applyRaceSession(traceId: string, winnerIndex: number): Pr
     }
 
     cleanupErrors.push(...(await updateCheckpointAfterRaceDecision(session, "approved")));
+    try {
+      writeCandidateContrast(
+        buildCandidateContrast({ traceId, candidates: session.candidates, decision: "applied", winnerIndex }),
+      );
+    } catch (contrastErr: unknown) {
+      logger.warn(
+        "candidate-contrast",
+        `Failed to record candidate contrast for ${traceId}: ${contrastErr instanceof Error ? contrastErr.message : String(contrastErr)}`,
+      );
+    }
     deleteRaceSession(traceId);
 
     recordRacePickAndMaybeTune({
@@ -437,6 +448,16 @@ export async function abortRaceSession(traceId: string, reason?: string): Promis
   if (!traceUpdated) {
     cleanupErrors.push("Failed to persist trace finalStatus=aborted");
     logger.warn("race-finalize", `Trace update failed after race abort: ${traceId}`);
+  }
+  try {
+    writeCandidateContrast(
+      buildCandidateContrast({ traceId, candidates: session.candidates, decision: "aborted" }),
+    );
+  } catch (contrastErr: unknown) {
+    logger.warn(
+      "candidate-contrast",
+      `Failed to record candidate contrast for ${traceId}: ${contrastErr instanceof Error ? contrastErr.message : String(contrastErr)}`,
+    );
   }
   deleteRaceSession(traceId);
 

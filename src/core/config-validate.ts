@@ -269,6 +269,13 @@ function validateRuntime(runtime: Record<string, unknown>): void {
   if (runtime.raceFinalize !== undefined && runtime.candidateFinalize === undefined) {
     logger.warn("config", "runtime.raceFinalize is deprecated — use runtime.candidateFinalize");
   }
+  if (
+    runtime.candidateSelection !== undefined &&
+    runtime.candidateSelection !== "human" &&
+    runtime.candidateSelection !== "bandit"
+  ) {
+    throw new Error('runtime.candidateSelection must be "human" or "bandit"');
+  }
   if (runtime.scopePreflight !== undefined) {
     const sp = runtime.scopePreflight as Record<string, unknown>;
     if (typeof sp !== "object" || sp === null || Array.isArray(sp)) {

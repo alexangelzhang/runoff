@@ -23,6 +23,8 @@ export interface LoopControlContext {
   stepResults: Record<string, StepResult>;
   /** Latest review feedback — identical feedback across rounds is stagnation. */
   lastReviewFeedback?: string;
+  /** H1: formatted verifier failure feedback (when present, included in the loop fingerprint). */
+  verificationFeedback?: string;
   /** Latest candidate content — changed output counts as progress. */
   candidate?: { code?: string; isAgent?: boolean };
   /** Latest completion-contract assertion coverage, when negotiated. */
@@ -63,6 +65,7 @@ function digest(value: string): string {
 export function computeLoopFingerprint(input: {
   stepResults: Record<string, StepResult>;
   lastReviewFeedback?: string;
+  verificationFeedback?: string;
   candidate?: { code?: string; isAgent?: boolean };
   contractCoverage?: ContractAssertionCoverage;
 }): string {
@@ -82,14 +85,16 @@ export function computeLoopFingerprint(input: {
           .sort(),
       ]
     : null;
-  return digest(
-    JSON.stringify({
-      steps,
-      review: input.lastReviewFeedback ?? null,
-      candidate: input.candidate?.code ? digest(input.candidate.code) : null,
-      coverage,
-    }),
-  );
+  const payload: Record<string, unknown> = {
+    steps,
+    review: input.lastReviewFeedback ?? null,
+    candidate: input.candidate?.code ? digest(input.candidate.code) : null,
+    coverage,
+  };
+  // H1: only add the key when feedback is present so runs without verifier feedback
+  // keep the exact same fingerprint as before this feature.
+  if (input.verificationFeedback) payload.verification = input.verificationFeedback;
+  return digest(JSON.stringify(payload));
 }
 
 const HUMAN_GATE_STATUSES: ReadonlySet<PipelineStatus> = new Set([

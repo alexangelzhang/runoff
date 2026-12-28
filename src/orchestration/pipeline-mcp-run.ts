@@ -45,6 +45,8 @@ import { logger } from "../core/logger.js";
 import { agentId } from "./multi-agent-types.js";
 import { isAcceptanceParkedOutcome } from "../verification/acceptance.js";
 import { buildCriteriaSnapshot } from "../verification/criteria-snapshot.js";
+import { buildHarnessSnapshot, harnessVersionFor } from "../verification/harness-snapshot.js";
+import { loadCandidateContrast } from "../verification/candidate-contrast.js";
 import {
   buildEvidenceBundle,
   evidenceBundleHash,
@@ -313,6 +315,9 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
     lastReviewFeedback,
     pendingCandidateTraceId,
     candidateSnapshots,
+    ...(resumeState.verificationFeedback
+      ? { verificationFeedback: resumeState.verificationFeedback }
+      : {}),
     resumeReusePlan: resumedState?.resumeReusePlan,
     completionContract,
     ...(resumedState?.criteriaSnapshot ? { criteriaSnapshot: resumedState.criteriaSnapshot } : {}),
@@ -346,6 +351,7 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
       criteriaSnapshot: runState.criteriaSnapshot,
       acceptance: runState.acceptance,
       verifierResults: runState.verifierResults,
+      verificationFeedback: runState.verificationFeedback,
       commitGate: runState.commitGate,
       rollback: runState.rollback,
     });
@@ -482,6 +488,7 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
           scopePreflight,
       resumeReusePlan: runState.resumeReusePlan,
       completionContract: runState.completionContract ?? completionContract,
+      verificationFeedback: runState.verificationFeedback,
     });
       return pausedResult;
     }
@@ -635,6 +642,7 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
       hooks,
       verifierResults: runState.verifierResults,
       acceptance: runState.acceptance,
+      verificationFeedback: runState.verificationFeedback,
       verificationStamp,
     });
 
@@ -655,6 +663,12 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
           rubric: runtimeConfig.completion?.rubric,
           baseDir: effectiveWorkDir ?? workDir,
         });
+      const harnessSnapshot = buildHarnessSnapshot({
+        config: runtimeConfig,
+        configHash: currentConfigHash,
+        criteriaSnapshot,
+      });
+      const candidateContrast = loadCandidateContrast(traceId);
       const bundle = buildEvidenceBundle({
         runId: traceId,
         sessionId,
@@ -664,6 +678,7 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
         stepResults,
         checks: runState.verifierResults ?? [],
         acceptance: runState.acceptance,
+        ...(candidateContrast ? { candidateContrast } : {}),
         budgets: {
           rounds: completedRounds,
           tokens: summary.totalTokens,
@@ -673,6 +688,9 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
           configHash: currentConfigHash,
           providers: [...providers].sort(),
           models: [...models].sort(),
+          ...(harnessSnapshot
+            ? { harnessSnapshot, harnessVersion: harnessVersionFor(harnessSnapshot) }
+            : {}),
         },
         verificationStamp,
         rollback: runState.rollback,
@@ -732,6 +750,7 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
               scopePreflight,
               resumeReusePlan: finalResult.resumeReusePlan,
               completionContract,
+              verificationFeedback: runState.verificationFeedback,
             });
           }
         }

@@ -67,6 +67,7 @@
 - [industry-benchmark.md](reference/industry-benchmark.md) · [benchmark-pins.json](reference/benchmark-pins.json)
 - [supported-backends.md](reference/supported-backends.md)
 - [migration/candidate-tools.md](migration/candidate-tools.md) — race → candidate naming migration (MCP tools, config fields, checkpoint v4→v5)
+- [harness-alignment.md](reference/harness-alignment.md) — harness 8-component alignment, verifier attribution (D5), evaluation isolation (D6), H1–H4 behaviour cheatsheet
 
 ### Design, research & history
 

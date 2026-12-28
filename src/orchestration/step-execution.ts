@@ -68,6 +68,8 @@ export interface SchedulerContext {
   signal?: AbortSignal;
   reviewStepName?: string;
   lastReviewFeedback?: string;
+  /** H1: formatted verifier failure feedback for this step (round-gated upstream). */
+  verificationFeedback?: string;
   promptVersionStore?: boolean;
   lastRetryFailure?: { reason: FailureReason; error?: string; provider?: string };
   /** Next-round identity override from fallback/retry withAgent. */
@@ -176,6 +178,7 @@ export async function executePipelineStep(
     acceptanceCriteria: ctx.acceptanceCriteria,
     verifyResults: ctx.verifyResults,
     lastReviewFeedback: ctx.lastReviewFeedback,
+    verificationFeedback: ctx.verificationFeedback,
     context: ctx.context,
     outputKind,
     completionContract: ctx.completionContract,

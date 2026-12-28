@@ -7,52 +7,8 @@
 
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
-import { getPipelineHomeDir } from "../core/paths.js";
+import { loadPickHistory, providerWinStats } from "../runtime/pick-history.js";
 import { mcpJson, mcpErrorFrom } from "./mcp-response.js";
-
-interface PickEntry {
-  ts: string;
-  traceId: string;
-  winnerIndex: number;
-  winnerProvider: string;
-  providers: string[];
-}
-
-function loadPicks(): PickEntry[] {
-  const path = join(getPipelineHomeDir(), "picks", "picks.jsonl");
-  if (!existsSync(path)) return [];
-  return readFileSync(path, "utf8")
-    .trim()
-    .split("\n")
-    .filter(Boolean)
-    .flatMap((line) => {
-      try {
-        return [JSON.parse(line) as PickEntry];
-      } catch {
-        return [];
-      }
-    });
-}
-
-function buildStats(picks: PickEntry[]): Record<string, { wins: number; races: number; winRate: number }> {
-  const stats: Record<string, { wins: number; races: number }> = {};
-  for (const pick of picks) {
-    for (const provider of pick.providers) {
-      stats[provider] ??= { wins: 0, races: 0 };
-      stats[provider]!.races += 1;
-      if (provider === pick.winnerProvider) {
-        stats[provider]!.wins += 1;
-      }
-    }
-  }
-  return Object.fromEntries(
-    Object.entries(stats)
-      .sort((a, b) => b[1].wins / b[1].races - a[1].wins / a[1].races)
-      .map(([name, s]) => [name, { ...s, winRate: Math.round((s.wins / s.races) * 100) / 100 }]),
-  );
-}
 
 const PICKS_DESCRIPTION = [
   "Query candidate pick history (~/.runoff/picks/picks.jsonl).",
@@ -76,7 +32,7 @@ export function register(server: McpServer) {
     },
     async ({ format = "both", provider, limit = 20, since }) => {
       try {
-        let picks = loadPicks();
+        let picks = loadPickHistory();
 
         if (since) {
           const sinceMs = new Date(since).getTime();
@@ -89,7 +45,7 @@ export function register(server: McpServer) {
         }
 
         const recentEntries = [...picks].reverse().slice(0, limit);
-        const stats = buildStats(picks);
+        const stats = providerWinStats(picks);
 
         const result: Record<string, unknown> = {
           totalPicks: picks.length,

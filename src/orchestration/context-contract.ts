@@ -26,6 +26,8 @@ export type StepPromptBuildInput = {
   acceptanceCriteria?: string[];
   verifyResults?: string;
   lastReviewFeedback?: string;
+  /** H1: formatted verifier failure feedback for this step (only from round-1). */
+  verificationFeedback?: string;
   context?: string;
   outputKind?: "text" | "agent" | "mixed";
   /** R3: rubric markdown for the evaluator/review prompt. */
@@ -449,6 +451,7 @@ export function detectSuppliedPromptInputs(input: StepPromptBuildInput): string[
   if (input.acceptanceCriteria?.length) supplied.push("acceptanceCriteria");
   if (input.verifyResults) supplied.push("verifyResults");
   if (input.lastReviewFeedback) supplied.push("lastReviewFeedback");
+  if (input.verificationFeedback) supplied.push("verificationFeedback");
   if (input.context) supplied.push("context");
   if (Object.keys(input.globalKnowledge).length) supplied.push("knowledge");
   if (input.candidate.code || input.candidate.changes || input.candidate.summary) {

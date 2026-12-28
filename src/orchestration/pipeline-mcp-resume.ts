@@ -38,6 +38,7 @@ export type LoadedPipelineResumeState = {
   globalKnowledge: Record<string, string>;
   pendingCandidateTraceId: string | undefined;
   candidateSnapshots: PipelineState["candidateSnapshots"];
+  verificationFeedback?: PipelineState["verificationFeedback"];
   skipPlanApproval: boolean;
   /** Set when approval resume fails and the run should return immediately. */
   earlyResult?: PipelineResult;
@@ -74,6 +75,7 @@ export async function loadPipelineResumeState(args: {
   let globalKnowledge: Record<string, string> = {};
   let pendingCandidateTraceId: string | undefined;
   let candidateSnapshots: PipelineState["candidateSnapshots"];
+  let verificationFeedback: PipelineState["verificationFeedback"];
   let resumedState: PipelineState | null = null;
   let skipPlanApproval = false;
   let earlyResult: PipelineResult | undefined;
@@ -91,6 +93,7 @@ export async function loadPipelineResumeState(args: {
       globalKnowledge,
       pendingCandidateTraceId,
       candidateSnapshots,
+      verificationFeedback,
       skipPlanApproval,
     };
   }
@@ -109,6 +112,7 @@ export async function loadPipelineResumeState(args: {
       globalKnowledge,
       pendingCandidateTraceId,
       candidateSnapshots,
+      verificationFeedback,
       skipPlanApproval,
     };
   }
@@ -203,6 +207,7 @@ export async function loadPipelineResumeState(args: {
     globalKnowledge = resumedState.globalKnowledge || {};
     pendingCandidateTraceId = resumedState.pendingCandidateTraceId;
     candidateSnapshots = cloneCandidateSnapshots(resumedState.candidateSnapshots);
+    verificationFeedback = resumedState.verificationFeedback;
     if (resumedState.dynamicPipeline) {
       Object.assign(runtimeConfig.pipeline, resumedState.dynamicPipeline);
     }
@@ -220,6 +225,7 @@ export async function loadPipelineResumeState(args: {
     globalKnowledge,
     pendingCandidateTraceId,
     candidateSnapshots,
+    verificationFeedback,
     skipPlanApproval,
     earlyResult,
   };

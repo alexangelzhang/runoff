@@ -50,6 +50,8 @@ export interface EvidenceBundleProvenance {
   providers: string[];
   models: string[];
   harnessVersion?: string;
+  /** H2: reproducible harness snapshot used for this run. */
+  harnessSnapshot?: import("./harness-snapshot.js").HarnessSnapshot;
 }
 
 export interface EvidenceBundleIntegrity {
@@ -76,6 +78,8 @@ export interface EvidenceBundle {
   verificationStamp?: VerificationStamp;
   /** R4: rollback record (applied / not_applied / rolled_back / failed). */
   rollback?: RollbackRecord;
+  /** H3: candidate-parallel contrast (present only for candidate runs). */
+  candidateContrast?: import("./candidate-contrast.js").CandidateContrast;
 }
 
 export interface BuildEvidenceBundleInput {
@@ -93,6 +97,7 @@ export interface BuildEvidenceBundleInput {
   provenance: EvidenceBundleProvenance;
   verificationStamp?: VerificationStamp;
   rollback?: RollbackRecord;
+  candidateContrast?: import("./candidate-contrast.js").CandidateContrast;
 }
 
 function redactValue<T>(value: T): T {
@@ -166,6 +171,7 @@ export function buildEvidenceBundle(input: BuildEvidenceBundleInput): EvidenceBu
     provenance: input.provenance,
     ...(input.verificationStamp ? { verificationStamp: input.verificationStamp } : {}),
     ...(input.rollback ? { rollback: input.rollback } : {}),
+    ...(input.candidateContrast ? { candidateContrast: input.candidateContrast } : {}),
     ...(missingRefs.length > 0 ? { integrity: { missingRefs: [...missingRefs].sort() } } : {}),
   };
   return redactValue(bundle);

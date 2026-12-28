@@ -5,6 +5,7 @@ import {
   resolveCandidateBudgetUSD,
   resolveCandidateEarlyTermination,
   resolveCandidateFinalize,
+  resolveCandidateSelection,
 } from "../core/config.js";
 import {
   type ResumeReusePlanReport,
@@ -16,6 +17,12 @@ import { recordPipelineStepCost, type PipelineCostAccumulator } from "../routing
 import { ensureWorkDirForStep } from "../runtime/pipeline-workdir.js";
 import { logger } from "../core/logger.js";
 import { hasStepScopedVerifiers, runConfiguredVerifiers } from "../verification/run-verifiers.js";
+import {
+  collectVerificationFeedback,
+  formatVerificationFeedback,
+} from "../verification/feedback.js";
+import { sampleBanditWinner } from "../verification/candidate-selection.js";
+import { loadPickHistory } from "../runtime/pick-history.js";
 import { applyRaceSession, abortRaceSession } from "../runtime/candidate-finalize.js";
 import type { SchedulerContext, StepOutcome } from "./step-execution.js";
 import type { ExecutionGovernance } from "./execution-governance.js";
@@ -431,6 +438,12 @@ export async function runPipelineDAGLoop(
                 signal,
                 reviewStepName,
                 lastReviewFeedback: state.lastReviewFeedback,
+                verificationFeedback:
+                  state.verificationFeedback &&
+                  state.verificationFeedback.stepName === stepName &&
+                  state.verificationFeedback.round === round - 1
+                    ? formatVerificationFeedback(state.verificationFeedback)
+                    : undefined,
                 lastRetryFailure: state.lastRetryFailure,
                 agentOverride: state.pendingAgentOverrides?.[stepName],
                 costTracker,
@@ -693,6 +706,12 @@ export async function runPipelineDAGLoop(
             });
             if (scopedResults.length > 0) {
               store.setStepVerifierResults(stepName, scopedResults);
+              const feedback = collectVerificationFeedback(scopedResults, { round, stepName });
+              if (feedback) {
+                store.setVerificationFeedback(feedback);
+              } else if (state.verificationFeedback?.stepName === stepName) {
+                store.setVerificationFeedback(undefined);
+              }
             }
           }
 
@@ -731,8 +750,15 @@ export async function runPipelineDAGLoop(
 
           if (awaitingJudge && !response.failed) {
             const raceFinalize = resolveCandidateFinalize(runtimeConfig) ?? "defer";
+            const banditSelected = resolveCandidateSelection(runtimeConfig) === "bandit";
             if (raceFinalize === "auto-pick" && raceSession) {
-              const winnerIndex = outcome.raceWinnerIndex ?? 0;
+              const banditWinner = banditSelected
+                ? sampleBanditWinner(
+                    raceSession.candidates.map((candidate) => candidate.providerName),
+                    loadPickHistory(),
+                  )
+                : -1;
+              const winnerIndex = banditWinner >= 0 ? banditWinner : outcome.raceWinnerIndex ?? 0;
               logger.info("orchestrator", `Race auto-pick: applying winner index ${winnerIndex}`);
               try {
                 await applyRaceSession(raceSession.traceId, winnerIndex);

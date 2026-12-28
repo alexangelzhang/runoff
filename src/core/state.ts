@@ -437,6 +437,8 @@ export interface PipelineState {
   acceptance?: import("../verification/acceptance.js").AcceptanceDecision;
   /** R0/R2: run-level verifier results (persisted so resume keeps the evidence). */
   verifierResults?: import("../verification/types.js").VerifierResult[];
+  /** H1: latest verifier failure feedback, fed into the next round's prompt. */
+  verificationFeedback?: import("../verification/feedback.js").VerificationFeedback;
   /** R3: commit-gate counter for a gate-parked run. */
   commitGate?: import("../verification/stamp.js").CommitGateState;
   /** R4: rollback record (applied / not_applied / rolled_back / failed). */

@@ -15,6 +15,7 @@ import { buildPipelineObservation } from "./observation.js";
 import type { VerifierResult } from "../verification/types.js";
 import type { AcceptanceDecision } from "../verification/acceptance.js";
 import type { VerificationStamp } from "../verification/stamp.js";
+import type { VerificationFeedback } from "../verification/feedback.js";
 
 export async function finalizePipelineRunResult(args: {
   traceId: string;
@@ -39,6 +40,8 @@ export async function finalizePipelineRunResult(args: {
   verifierResults?: VerifierResult[];
   /** R0: minimal acceptance decision. */
   acceptance?: AcceptanceDecision;
+  /** H1: latest verifier failure feedback. */
+  verificationFeedback?: VerificationFeedback;
   /** R3: verification stamp for this run. */
   verificationStamp?: VerificationStamp;
 }): Promise<PipelineResult> {
@@ -63,6 +66,7 @@ export async function finalizePipelineRunResult(args: {
     hooks,
     verifierResults,
     acceptance,
+    verificationFeedback,
     verificationStamp,
   } = args;
 
@@ -97,6 +101,7 @@ export async function finalizePipelineRunResult(args: {
     completionContract,
     acceptance,
     verifierResults,
+    verificationFeedback,
   });
 
   let finalTrace: PipelineTrace = {

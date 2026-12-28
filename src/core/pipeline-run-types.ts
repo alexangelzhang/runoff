@@ -118,6 +118,8 @@ export interface PipelineObservation {
     kind: import("../verification/types.js").VerifierKind;
     verdict: import("../verification/types.js").VerifierVerdict;
   }>;
+  /** H1: latest verifier failure feedback (items already redacted/truncated). */
+  verificationFeedback?: import("../verification/feedback.js").VerificationFeedback;
 }
 
 export type {

@@ -37,6 +37,7 @@ import {
   runConfiguredVerifiers,
 } from "../verification/run-verifiers.js";
 import type { VerifierChange, VerifierResult } from "../verification/types.js";
+import { collectVerificationFeedback } from "../verification/feedback.js";
 import { buildCriteriaSnapshot } from "../verification/criteria-snapshot.js";
 import {
   PROTECTED_PATHS_VERIFIER_CONFIG,
@@ -282,6 +283,9 @@ async function applyConfiguredVerifiersAndAcceptance(
   });
   opts.state.verifierResults = allVerifierResults;
   opts.state.acceptance = acceptance;
+  opts.state.verificationFeedback = collectVerificationFeedback(allVerifierResults, {
+    round: loopResult.endRound,
+  });
   const finalStatus =
     acceptance.outcome === "reject"
       ? "failed"

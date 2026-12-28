@@ -53,6 +53,8 @@ export type MutablePipelineRunState = {
   completionContract?: CompletionContract;
   /** R0: run-level verifier results (run-scoped entries). */
   verifierResults?: import("../verification/types.js").VerifierResult[];
+  /** H1: latest verifier failure feedback (fed into the next round's prompt). */
+  verificationFeedback?: import("../verification/feedback.js").VerificationFeedback;
   /** R0: minimal acceptance judgment derived from verifier results. */
   acceptance?: import("../verification/acceptance.js").AcceptanceDecision;
   /** R1: frozen acceptance criteria for this run (written at run start). */
@@ -181,6 +183,11 @@ export class PipelineRunStateStore {
   setStepVerifierResults(stepName: string, results: import("../verification/types.js").VerifierResult[]): void {
     const existing = this.state.stepResults[stepName];
     if (existing) existing.verifierResults = results;
+  }
+
+  /** H1: store (or clear) the latest verifier failure feedback. */
+  setVerificationFeedback(feedback: import("../verification/feedback.js").VerificationFeedback | undefined): void {
+    this.state.verificationFeedback = feedback;
   }
 
   pushTrace(trace: StepTrace): void {

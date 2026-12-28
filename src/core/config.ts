@@ -199,6 +199,8 @@ export type PipelineRuntimeConfig = {
   raceFinalize?: "defer" | "auto-pick";
   /** R6: renamed from raceFinalize — preferred name (old name still accepted, deprecated). */
   candidateFinalize?: "defer" | "auto-pick";
+  /** H4: how a paused candidate session is finalized — `human` (default) or `bandit`. */
+  candidateSelection?: "human" | "bandit";
   /** P2: scope preflight before pipeline execution. */
   scopePreflight?: {
     enabled?: boolean;
@@ -435,4 +437,9 @@ export function resolveCandidateEarlyTermination(config: PipelineConfig): boolea
 
 export function resolveCandidateFinalize(config: PipelineConfig): "defer" | "auto-pick" | undefined {
   return config.runtime?.candidateFinalize ?? config.runtime?.raceFinalize;
+}
+
+/** H4: candidate selection policy (default `human`). */
+export function resolveCandidateSelection(config: PipelineConfig): "human" | "bandit" {
+  return config.runtime?.candidateSelection === "bandit" ? "bandit" : "human";
 }
