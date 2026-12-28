@@ -133,6 +133,12 @@ export interface PipelineTrace {
   scopePreflight?: ScopePreflightReport;
   /** Resume planner decisions applied before this run continued. */
   resumeReusePlan?: ResumeReusePlanReport;
+  /** R2/R3: acceptance decision, verifier results and verification stamp. */
+  verification?: {
+    acceptance?: import("../verification/acceptance.js").AcceptanceDecision;
+    verifierResults?: import("../verification/types.js").VerifierResult[];
+    stamp?: import("../verification/stamp.js").VerificationStamp;
+  };
 }
 
 export interface OrchestrationTraceRecord {

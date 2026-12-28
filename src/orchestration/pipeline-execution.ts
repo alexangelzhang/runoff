@@ -38,6 +38,10 @@ import {
 } from "../verification/run-verifiers.js";
 import type { VerifierChange, VerifierResult } from "../verification/types.js";
 import { buildCriteriaSnapshot } from "../verification/criteria-snapshot.js";
+import {
+  PROTECTED_PATHS_VERIFIER_CONFIG,
+  checkProtectedPaths,
+} from "../verification/protected-paths.js";
 
 export function createPipelineCostTracker(config: PipelineConfig): CostTracker | CostGovernor {
   const budget = config.runtime?.costBudgetUSD;
@@ -242,7 +246,11 @@ async function applyConfiguredVerifiersAndAcceptance(
   opts: PipelineExecutionOptions,
   loopResult: PipelineLoopResult,
 ): Promise<PipelineExecutionResult> {
-  if (loopResult.finalStatus !== "approved" || !hasConfiguredVerifiers(opts.runtimeConfig)) {
+  const protectedPaths = opts.runtimeConfig.completion?.protectedPaths ?? [];
+  if (
+    loopResult.finalStatus !== "approved" ||
+    (!hasConfiguredVerifiers(opts.runtimeConfig) && protectedPaths.length === 0)
+  ) {
     return loopResult;
   }
   const change = await collectVerifierChange(opts);
@@ -255,13 +263,24 @@ async function applyConfiguredVerifiersAndAcceptance(
     workDir: change.workDir,
     change,
     round: loopResult.endRound,
+    prompt: opts.prompt,
     signal: opts.signal,
   });
-  const acceptance = evaluateAcceptance({
-    verifierResults,
-    verifierConfigs: configuredVerifiers(opts.runtimeConfig),
+  // R3: `protectedPaths` → synthetic hard fail injected with its own synthetic hard config.
+  const protectedResult = checkProtectedPaths({
+    protectedPaths,
+    files: change.files,
+    diff: change.diff,
   });
-  opts.state.verifierResults = verifierResults;
+  const allVerifierResults = protectedResult ? [...verifierResults, protectedResult] : verifierResults;
+  const acceptance = evaluateAcceptance({
+    verifierResults: allVerifierResults,
+    verifierConfigs: [
+      ...configuredVerifiers(opts.runtimeConfig),
+      ...(protectedResult ? [PROTECTED_PATHS_VERIFIER_CONFIG] : []),
+    ],
+  });
+  opts.state.verifierResults = allVerifierResults;
   opts.state.acceptance = acceptance;
   const finalStatus =
     acceptance.outcome === "reject"
@@ -269,7 +288,7 @@ async function applyConfiguredVerifiersAndAcceptance(
       : acceptance.outcome === "needs_human" || acceptance.outcome === "inconclusive"
         ? "awaiting_approval"
         : loopResult.finalStatus;
-  return { ...loopResult, finalStatus, verifierResults, acceptance };
+  return { ...loopResult, finalStatus, verifierResults: allVerifierResults, acceptance };
 }
 
 export async function runPipelineExecution(

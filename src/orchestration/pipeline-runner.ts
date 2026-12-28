@@ -329,6 +329,7 @@ export async function runPipelineDAGLoop(
                   lastReviewFeedback: state.lastReviewFeedback,
                 },
                 reviewStepName,
+                runtimeConfig,
               );
               return executeWorkflowParallelStage({
                 registry: agentRegistry,
@@ -433,7 +434,7 @@ export async function runPipelineDAGLoop(
               };
 
               if (governance) {
-                const task = schedulerContextToAgentTask(stepName, ctx, reviewStepName);
+                const task = schedulerContextToAgentTask(stepName, ctx, reviewStepName, runtimeConfig);
                 const id = ctx.agentOverride ?? agentId(stepName);
                 try {
                   await governance.beforeStep({
@@ -681,6 +682,7 @@ export async function runPipelineDAGLoop(
               },
               round,
               stepName,
+              prompt,
               signal,
             });
             if (scopedResults.length > 0) {

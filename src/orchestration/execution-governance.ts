@@ -35,6 +35,7 @@ import {
 } from "./approval-audit.js";
 import { renderPrompt } from "../pipeline/prompt.js";
 import { buildStructuredPromptForStep } from "./step-strategy.js";
+import { resolveRubricText } from "../verification/criteria-snapshot.js";
 
 export class PolicyDenialError extends Error {
   readonly result: PolicyResult;
@@ -180,6 +181,7 @@ export function schedulerContextToAgentTask(
   stepName: string,
   ctx: SchedulerContext,
   reviewStepName: string,
+  config?: PipelineConfig,
 ): AgentTask {
   const structured = buildStructuredPromptForStep({
     stepName,
@@ -192,6 +194,7 @@ export function schedulerContextToAgentTask(
     verifyResults: ctx.verifyResults,
     lastReviewFeedback: ctx.lastReviewFeedback,
     context: ctx.context,
+    rubric: resolveRubricText(config?.completion?.rubric, ctx.workDir),
   });
   return {
     stepName,

@@ -202,6 +202,8 @@ export type PipelineRuntimeConfig = {
     requireVerificationCommand?: boolean;
     requireCleanWorktree?: boolean;
   };
+  /** R3: verification stamp commit gate — off (default) / observe / enforce. */
+  commitGate?: "off" | "observe" | "enforce";
 };
 
 /** Verifier type (R0: verifiable orchestration). */

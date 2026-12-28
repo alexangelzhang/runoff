@@ -58,6 +58,7 @@ export function buildPipelineCheckpointState(args: {
   criteriaSnapshot?: import("../verification/criteria-snapshot.js").CriteriaSnapshot;
   acceptance?: import("../verification/acceptance.js").AcceptanceDecision;
   verifierResults?: import("../verification/types.js").VerifierResult[];
+  commitGate?: import("../verification/stamp.js").CommitGateState;
 }): PipelineState {
   const {
     sessionId,
@@ -84,6 +85,7 @@ export function buildPipelineCheckpointState(args: {
     criteriaSnapshot,
     acceptance,
     verifierResults,
+    commitGate,
   } = args;
 
   return {
@@ -110,6 +112,7 @@ export function buildPipelineCheckpointState(args: {
     ...(criteriaSnapshot ? { criteriaSnapshot } : {}),
     ...(acceptance ? { acceptance } : {}),
     ...(verifierResults?.length ? { verifierResults } : {}),
+    ...(commitGate ? { commitGate } : {}),
     ...(pendingExecutionPlan ? { pendingExecutionPlan } : {}),
     ...(workspace
       ? {

@@ -57,6 +57,8 @@ export type MutablePipelineRunState = {
   acceptance?: import("../verification/acceptance.js").AcceptanceDecision;
   /** R1: frozen acceptance criteria for this run (written at run start). */
   criteriaSnapshot?: import("../verification/criteria-snapshot.js").CriteriaSnapshot;
+  /** R3: commit-gate counter for a gate-parked run. */
+  commitGate?: import("../verification/stamp.js").CommitGateState;
 };
 
 export class PipelineRunStateStore {

@@ -5,6 +5,7 @@
  */
 
 import type { CompletionContract, StepResult } from "../core/state.js";
+import type { PipelineConfig } from "../core/config.js";
 
 export type VerifierVerdict = "pass" | "fail" | "inconclusive" | "skip";
 export type VerifierKind = "deterministic" | "llm" | "human";
@@ -51,6 +52,10 @@ export interface VerifierRunInput {
   stepResults?: Record<string, StepResult>;
   /** Concatenated step observation text (R0: scanned by `guardrail-scan`). */
   observationText?: string;
+  /** R3: pipeline config (rubric grader resolves judge provider + rubric config from it). */
+  config?: PipelineConfig;
+  /** R3: task description / prompt for rubric grading. */
+  taskDescription?: string;
   signal?: AbortSignal;
   // R1 extends this with `criteriaSnapshot` / `evidence`.
 }

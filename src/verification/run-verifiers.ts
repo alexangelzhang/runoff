@@ -19,6 +19,8 @@ export interface RunConfiguredVerifiersInput {
   round?: number;
   /** When set: only step-scoped entries for this step run. */
   stepName?: string;
+  /** R3: task description / prompt for rubric grading. */
+  prompt?: string;
   signal?: AbortSignal;
 }
 
@@ -87,6 +89,8 @@ export async function runConfiguredVerifiers(
     reviewStepName: input.reviewStepName,
     stepResults: input.stepResults,
     observationText,
+    config: input.config,
+    taskDescription: input.prompt,
     signal: input.signal,
   };
 

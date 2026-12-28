@@ -435,6 +435,8 @@ export interface PipelineState {
   acceptance?: import("../verification/acceptance.js").AcceptanceDecision;
   /** R0/R2: run-level verifier results (persisted so resume keeps the evidence). */
   verifierResults?: import("../verification/types.js").VerifierResult[];
+  /** R3: commit-gate counter for a gate-parked run. */
+  commitGate?: import("../verification/stamp.js").CommitGateState;
 }
 
 function getCheckpointFile(sessionId: string): string {

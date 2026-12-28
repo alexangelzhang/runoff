@@ -14,6 +14,7 @@ import type { PipelineHooks, PipelineEndContext } from "../pipeline/pipeline-hoo
 import { buildPipelineObservation } from "./observation.js";
 import type { VerifierResult } from "../verification/types.js";
 import type { AcceptanceDecision } from "../verification/acceptance.js";
+import type { VerificationStamp } from "../verification/stamp.js";
 
 export async function finalizePipelineRunResult(args: {
   traceId: string;
@@ -38,6 +39,8 @@ export async function finalizePipelineRunResult(args: {
   verifierResults?: VerifierResult[];
   /** R0: minimal acceptance decision. */
   acceptance?: AcceptanceDecision;
+  /** R3: verification stamp for this run. */
+  verificationStamp?: VerificationStamp;
 }): Promise<PipelineResult> {
   const {
     traceId,
@@ -60,6 +63,7 @@ export async function finalizePipelineRunResult(args: {
     hooks,
     verifierResults,
     acceptance,
+    verificationStamp,
   } = args;
 
   const summary = costTracker.getSummary();
@@ -113,6 +117,15 @@ export async function finalizePipelineRunResult(args: {
     observation: finalResult.observation,
     scopePreflight,
     resumeReusePlan,
+    ...(acceptance || verifierResults?.length || verificationStamp
+      ? {
+          verification: {
+            ...(acceptance ? { acceptance } : {}),
+            ...(verifierResults?.length ? { verifierResults } : {}),
+            ...(verificationStamp ? { stamp: verificationStamp } : {}),
+          },
+        }
+      : {}),
   };
   if (controlPlaneMode === "file" && eventLog) {
     finalTrace = enrichTraceWithEventLog(finalTrace, eventLog, traceId);

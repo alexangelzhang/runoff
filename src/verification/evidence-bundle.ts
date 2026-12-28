@@ -16,6 +16,7 @@ import { redactSecretsInText } from "../orchestration/guardrail-scan.js";
 import type { PipelineTrace } from "../observability/trace.js";
 import type { AcceptanceDecision } from "./acceptance.js";
 import { buildCriteriaSnapshot, canonicalJson, type CriteriaSnapshot } from "./criteria-snapshot.js";
+import type { VerificationStamp } from "./stamp.js";
 import type { VerifierResult } from "./types.js";
 
 export interface EvidenceBundleChange {
@@ -68,6 +69,8 @@ export interface EvidenceBundle {
   eventLogCursor?: number;
   provenance: EvidenceBundleProvenance;
   integrity?: EvidenceBundleIntegrity;
+  /** R3: verification stamp for this run (mirrors `~/.runoff/verification/<runId>.json`). */
+  verificationStamp?: VerificationStamp;
 }
 
 export interface BuildEvidenceBundleInput {
@@ -83,6 +86,7 @@ export interface BuildEvidenceBundleInput {
   budgets: EvidenceBundleBudgets;
   eventLogCursor?: number;
   provenance: EvidenceBundleProvenance;
+  verificationStamp?: VerificationStamp;
 }
 
 function redactValue<T>(value: T): T {
@@ -153,6 +157,7 @@ export function buildEvidenceBundle(input: BuildEvidenceBundleInput): EvidenceBu
     traceRef: { traceId: input.traceId },
     ...(input.eventLogCursor !== undefined ? { eventLogCursor: input.eventLogCursor } : {}),
     provenance: input.provenance,
+    ...(input.verificationStamp ? { verificationStamp: input.verificationStamp } : {}),
     ...(missingRefs.length > 0 ? { integrity: { missingRefs: [...missingRefs].sort() } } : {}),
   };
   return redactValue(bundle);

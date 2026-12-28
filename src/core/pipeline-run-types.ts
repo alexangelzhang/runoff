@@ -37,6 +37,8 @@ export interface PipelineParams {
   /** Resume a run paused for human approval (`awaiting_approval`). */
   approvalDecision?: "approve" | "reject";
   approvalReason?: string;
+  /** R3: explicit commit-gate override reason (allows a failed verification stamp through). */
+  overrideCommitGate?: string;
 }
 
 /** A past race pattern surfaced at judge-pause time so the human judge has evidence. */

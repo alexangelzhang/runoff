@@ -132,6 +132,8 @@ export interface ReviewPromptInput {
   knowledge?: Record<string, string>;
   contractAssertions?: string[];
   contractDebateSummary?: string;
+  /** R3: rubric markdown graded alongside the review (resolved `@file:` text). */
+  rubric?: string;
   harnessRole?: "evaluator";
 }
 
@@ -151,6 +153,9 @@ export function buildReviewPrompt(input: ReviewPromptInput): StructuredPrompt {
   }
   if (input.contractDebateSummary) {
     staticParts.push(`## Contract Debate (latest)\n${input.contractDebateSummary}`);
+  }
+  if (input.rubric) {
+    staticParts.push(`## Rubric\n${input.rubric}`);
   }
 
   if (input.knowledge && Object.keys(input.knowledge).length > 0) {

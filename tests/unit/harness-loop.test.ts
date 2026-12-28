@@ -49,6 +49,7 @@ test("evaluator role omits generator retry hints", () => {
   assert.deepEqual(forbiddenPromptInputsForRole("evaluator"), [
     "lastReviewFeedback",
     "implementationHints",
+    "knowledge",
   ]);
 });
 

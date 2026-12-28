@@ -219,6 +219,14 @@ function validateRuntime(runtime: Record<string, unknown>): void {
   if (runtime.costBudgetUSD !== undefined && (typeof runtime.costBudgetUSD !== "number" || runtime.costBudgetUSD <= 0)) {
     throw new Error("runtime.costBudgetUSD must be a positive number");
   }
+  if (
+    runtime.commitGate !== undefined &&
+    runtime.commitGate !== "off" &&
+    runtime.commitGate !== "observe" &&
+    runtime.commitGate !== "enforce"
+  ) {
+    throw new Error('runtime.commitGate must be "off", "observe", or "enforce"');
+  }
   if (runtime.controlPlane !== undefined && runtime.controlPlane !== "memory" && runtime.controlPlane !== "file") {
     throw new Error('runtime.controlPlane must be "memory" or "file"');
   }

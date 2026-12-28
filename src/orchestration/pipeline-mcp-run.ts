@@ -47,10 +47,19 @@ import { isAcceptanceParkedOutcome } from "../verification/acceptance.js";
 import { buildCriteriaSnapshot } from "../verification/criteria-snapshot.js";
 import {
   buildEvidenceBundle,
+  evidenceBundleHash,
   writeEvidenceBundle,
   writeEvidencePatch,
   type EvidenceBundleChange,
 } from "../verification/evidence-bundle.js";
+import { getEvidenceBundlePath } from "../core/paths.js";
+import {
+  buildVerificationStamp,
+  evaluateCommitGate,
+  writeCommitGateMirror,
+  writeVerificationStamp,
+  type VerificationStamp,
+} from "../verification/stamp.js";
 
 export type PipelineRunParams = PipelineParams & { signal?: AbortSignal };
 
@@ -108,6 +117,7 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
     signal,
     approvalDecision,
     approvalReason,
+    overrideCommitGate,
   } = args;
 
   const sessionId = originalSessionId ?? (randomUUID() as string);
@@ -306,6 +316,7 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
     ...(resumedState?.criteriaSnapshot ? { criteriaSnapshot: resumedState.criteriaSnapshot } : {}),
     ...(resumedState?.acceptance ? { acceptance: resumedState.acceptance } : {}),
     ...(resumedState?.verifierResults ? { verifierResults: resumedState.verifierResults } : {}),
+    ...(resumedState?.commitGate ? { commitGate: resumedState.commitGate } : {}),
   };
 
   const checkpointSnapshot = (currentRound: number, status: PipelineStatus = "running") =>
@@ -333,6 +344,7 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
       criteriaSnapshot: runState.criteriaSnapshot,
       acceptance: runState.acceptance,
       verifierResults: runState.verifierResults,
+      commitGate: runState.commitGate,
     });
 
   try {
@@ -350,6 +362,9 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
     const resumedAcceptance = resumedState?.acceptance?.humanDecision
       ? resumedState.acceptance
       : undefined;
+    // R3: resuming a commit-gate-blocked run re-evaluates the gate without re-running the loop.
+    const gateReentry =
+      !resumedAcceptance && (resumedState?.commitGate?.blockedCount ?? 0) > 0;
     const loopResult: PipelineExecutionResult = resumedAcceptance
       ? {
           finalStatus: resumedAcceptance.outcome === "accept" ? "approved" : "failed",
@@ -358,7 +373,15 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
           acceptance: resumedAcceptance,
           verifierResults: resumedState?.verifierResults,
         }
-      : await runPipelineExecution({
+      : gateReentry
+        ? {
+            finalStatus: "approved",
+            completedRounds: resumedState?.round ?? startRound,
+            endRound: resumedState?.round ?? startRound,
+            acceptance: resumedState?.acceptance,
+            verifierResults: resumedState?.verifierResults,
+          }
+        : await runPipelineExecution({
       runtimeConfig,
       costTracker,
       governance,
@@ -460,6 +483,27 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
       return pausedResult;
     }
 
+    // R3: commit gate — evaluated from the acceptance decision before any RunStore sync / apply.
+    const commitGateMode = runtimeConfig.runtime?.commitGate ?? "off";
+    let verificationStamp: VerificationStamp | undefined;
+    let gateBlocked = false;
+    let gateBlockedReason: string | undefined;
+    if (commitGateMode !== "off" || runState.acceptance !== undefined) {
+      verificationStamp = buildVerificationStamp({ runId: traceId, acceptance: runState.acceptance });
+      const gate = evaluateCommitGate({
+        mode: commitGateMode,
+        finalStatus,
+        stampState: verificationStamp.state,
+        commitGate: runState.commitGate,
+        overrideReason: overrideCommitGate,
+      });
+      finalStatus = gate.finalStatus;
+      lastFinalStatus = finalStatus;
+      if (gate.commitGate) runState.commitGate = gate.commitGate;
+      gateBlocked = gate.blocked;
+      gateBlockedReason = gate.reason;
+    }
+
     syncRunStoreFromPipeline(controlPlane.runStore, {
       runId: traceId,
       sessionId,
@@ -484,6 +528,20 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
           description: `Acceptance requires operator decision: ${
             runState.acceptance.reasons.join("; ") || runState.acceptance.outcome
           }`,
+          requestedAt: Date.now(),
+          phase: "action",
+        });
+      }
+    }
+
+    // R3: a commit-gate-blocked run parks the same way, with its own pendingApproval action.
+    if (gateBlocked) {
+      const parkedRun = controlPlane.runStore.load(traceId);
+      if (parkedRun) {
+        pauseRunForApproval(controlPlane.runStore, parkedRun, {
+          agentId: agentId("commit-gate"),
+          action: "commit-gate",
+          description: gateBlockedReason ?? "Commit gate blocked the run pending verification",
           requestedAt: Date.now(),
           phase: "action",
         });
@@ -558,6 +616,7 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
       hooks,
       verifierResults: runState.verifierResults,
       acceptance: runState.acceptance,
+      verificationStamp,
     });
 
     // R1: write the evidence bundle for every terminal run (self-contained refs + patch).
@@ -596,9 +655,20 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
           providers: [...providers].sort(),
           models: [...models].sort(),
         },
+        verificationStamp,
       });
       writeEvidenceBundle(bundle);
       runState.criteriaSnapshot = runState.criteriaSnapshot ?? criteriaSnapshot;
+      if (verificationStamp) {
+        writeVerificationStamp({
+          ...verificationStamp,
+          evidenceBundleRef: {
+            path: getEvidenceBundlePath(traceId),
+            hash: evidenceBundleHash(bundle),
+          },
+        });
+        writeCommitGateMirror(traceId, runState.commitGate);
+      }
     } catch (err: unknown) {
       logger.warn(
         "verification",

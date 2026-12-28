@@ -16,7 +16,7 @@ import type { StepTrace } from "../observability/trace.js";
 import type { ControlPlane } from "./control-plane.js";
 import { resumePlanAfterApproval } from "./plan-control.js";
 import { resumeRunAfterApproval } from "./run-control.js";
-import { applyHumanAcceptanceDecision } from "../verification/acceptance.js";
+import { applyHumanAcceptanceDecision, isAcceptanceParkedOutcome } from "../verification/acceptance.js";
 import { emitDeferredApprovalResolved } from "./approval-audit.js";
 import {
   cloneRaceCandidates,
@@ -144,7 +144,11 @@ export async function loadPipelineResumeState(args: {
         ? resumePlanAfterApproval(controlPlane.runStore, checkpoint.traceId, response)
         : resumeRunAfterApproval(controlPlane.runStore, checkpoint.traceId, response);
     const acceptanceParked =
-      checkpoint.status === "awaiting_approval" && checkpoint.acceptance !== undefined;
+      checkpoint.status === "awaiting_approval" &&
+      checkpoint.acceptance !== undefined &&
+      isAcceptanceParkedOutcome(checkpoint.acceptance.outcome);
+    const gateParked =
+      checkpoint.status === "awaiting_approval" && (checkpoint.commitGate?.blockedCount ?? 0) > 0;
     if (acceptanceParked) {
       // R2: the operator decision resolves a parked acceptance — record humanDecision on the
       // acceptance and let the run finalize from it (no verifier / DAG-loop re-run).
@@ -154,6 +158,9 @@ export async function loadPipelineResumeState(args: {
         status: "running",
         ...(humanAcceptance ? { acceptance: humanAcceptance } : {}),
       };
+    } else if (gateParked) {
+      // R3: resuming a commit-gate-blocked run re-evaluates the gate (no loop / verifier re-run).
+      resumedState = { ...checkpoint, status: "running" };
     } else if (!updated || updated.status === "failed") {
       earlyResult = {
         status: "failed",

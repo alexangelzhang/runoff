@@ -9,6 +9,7 @@ import { createSyntaxVerifier } from "./builtin/syntax.js";
 import { createContractAssertionVerifier } from "./builtin/contract-assertion.js";
 import { createGuardrailScanVerifier } from "./builtin/guardrail-scan.js";
 import { createReviewVerdictVerifier } from "./builtin/review-verdict.js";
+import { createRubricVerifier } from "./rubric-grader.js";
 
 export function verifierKindForType(type: VerifierConfigEntry["type"]): VerifierKind {
   return type === "review-verdict" || type === "rubric" ? "llm" : "deterministic";
@@ -27,27 +28,7 @@ export function createVerifier(entry: VerifierConfigEntry): Verifier {
     case "review-verdict":
       return createReviewVerdictVerifier({ id: entry.id });
     case "rubric":
-      // R3 deliverable — until then report inconclusive instead of silently passing.
-      return {
-        id: entry.id,
-        kind: "llm",
-        async run() {
-          return {
-            verifierId: entry.id,
-            kind: "llm" as const,
-            verdict: "inconclusive" as const,
-            checks: [
-              {
-                id: entry.id,
-                status: "inconclusive" as const,
-                detail: "rubric grader is not implemented yet (R3)",
-                evidenceRefs: [],
-              },
-            ],
-            evidenceRefs: [],
-          };
-        },
-      };
+      return createRubricVerifier({ id: entry.id, rubric: entry.rubric });
     default: {
       const unexpected: never = entry.type;
       throw new Error(`unknown verifier type: ${String(unexpected)}`);

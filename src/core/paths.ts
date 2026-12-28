@@ -67,6 +67,11 @@ export function getEvidenceBundlePath(runId: string): string {
   return join(getEvidenceDir(), `${runId}.json`);
 }
 
+/** R3: verification stamps + commit-gate mirrors (`~/.runoff/verification/`). */
+export function getVerificationDir(): string {
+  return join(getPipelineHomeDir(), "verification");
+}
+
 export function getA2AFederationDir(): string {
   return join(getPipelineHomeDir(), "a2a-federation");
 }

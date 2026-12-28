@@ -28,6 +28,8 @@ export type StepPromptBuildInput = {
   lastReviewFeedback?: string;
   context?: string;
   outputKind?: "text" | "agent" | "mixed";
+  /** R3: rubric markdown for the evaluator/review prompt. */
+  rubric?: string;
 };
 
 const URI_SCHEME_RE = /\b(?:file|mfs):\/\/[^\s\]>"']+/g;

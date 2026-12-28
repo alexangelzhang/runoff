@@ -90,6 +90,7 @@ Usage:
   pipeline runs list [--status <status>] [--session-id <id>] [--limit <n>] [--json]
   pipeline runs show <runId> [--json]
   pipeline evidence <runId> [--json] [--out <file>]
+  pipeline run --prompt <text> --work-dir <git-repo> [--override-commit-gate <reason>]
 
 Examples:
   npx runoff init --work-dir ../my-repo --profile pr-babysitter
@@ -241,6 +242,7 @@ type CliArgs = {
   reports?: boolean;
   json?: boolean;
   out?: string;
+  overrideCommitGate?: string;
   postmortem?: boolean;
   once?: boolean;
   status?: PipelineStatus;
@@ -535,6 +537,7 @@ function parseArgs(argv: string[]): CliArgs {
     else if (a === "--routes") out.routes = true;
     else if (a === "--json") out.json = true;
     else if (a === "--out") out.out = next();
+    else if (a === "--override-commit-gate") out.overrideCommitGate = next();
     else if (a === "--postmortem") out.postmortem = true;
     else if (a === "--once") out.once = true;
     else if (a === "--status") {
@@ -582,6 +585,7 @@ async function cmdRun(args: CliArgs): Promise<void> {
     prompt: args.prompt,
     workDir,
     maxRounds: args.maxRounds,
+    overrideCommitGate: args.overrideCommitGate,
   });
 
   console.log(

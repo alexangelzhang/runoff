@@ -65,6 +65,7 @@ export function buildStructuredPromptForStep(
       knowledge: effective.globalKnowledge,
       contractAssertions: contractLines,
       contractDebateSummary: input.contractDebateSummary,
+      rubric: effective.rubric,
       harnessRole: harnessRole === "evaluator" ? "evaluator" : undefined,
     });
   }

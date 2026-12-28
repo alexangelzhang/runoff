@@ -18,6 +18,7 @@ import { buildStepContextContract, buildStructuredPromptForStep, composeBoundedS
 import { applyHarnessRoleIsolation, resolveLoopHarnessRole, harnessRoleScopeNote } from "./harness-role.js";
 import { resolveStepContextKind } from "./context-contract.js";
 import { readContractDebateSummary } from "./harness-disk-state.js";
+import { resolveRubricText } from "../verification/criteria-snapshot.js";
 import {
   type LLMProvider,
   type LLMRequest,
@@ -212,6 +213,7 @@ export async function executePipelineStep(
     context: bounded.effectiveContext,
     completionContract: ctx.completionContract,
     contractDebateSummary,
+    rubric: resolveRubricText(config.completion?.rubric, ctx.workDir),
   });
 
   const renderedPrompt = renderPrompt(structuredPrompt);

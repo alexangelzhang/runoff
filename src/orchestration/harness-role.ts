@@ -28,7 +28,8 @@ export function forbiddenPromptInputsForRole(role: LoopHarnessRole): string[] {
     case "generator":
       return ["verdictSignals"];
     case "evaluator":
-      return ["lastReviewFeedback", "implementationHints"];
+      // R3: the grader must not see generator-written knowledge (shared knowledge) either.
+      return ["lastReviewFeedback", "implementationHints", "knowledge"];
   }
 }
 
@@ -57,6 +58,11 @@ export function applyHarnessRoleIsolation(
   if (forbidden.has("lastReviewFeedback") && next.lastReviewFeedback) {
     omitted.push("lastReviewFeedback");
     next.lastReviewFeedback = undefined;
+  }
+
+  if (forbidden.has("knowledge") && next.globalKnowledge && Object.keys(next.globalKnowledge).length > 0) {
+    omitted.push("knowledge");
+    next.globalKnowledge = {};
   }
 
   return { input: next, omittedInputs: omitted };
