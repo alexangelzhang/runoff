@@ -53,6 +53,12 @@ export type OrchestrationEvent =
       stepId: string;
       ok: boolean;
       durationMs?: number;
+      /** Pipeline round that produced this step outcome. */
+      round?: number;
+      /** Resolved step status (success | failed | skipped). */
+      status?: "success" | "failed" | "skipped";
+      /** Failure reason for failed steps. */
+      error?: string;
       spanId?: string;
       parentSpanId?: string;
     }
@@ -86,4 +92,32 @@ export type OrchestrationEvent =
       respondedAt: number;
       respondedBy?: string;
       reason?: string;
+    }
+  | {
+      /** A ready step was handed off to its worker (event-driven dispatch). */
+      type: "task_dispatched";
+      taskId: string;
+      agentId: AgentId;
+      stepId: string;
+      round: number;
+    }
+  | {
+      /** A worker reported a task result back to the orchestrator. */
+      type: "task_completed";
+      taskId: string;
+      agentId: AgentId;
+      stepId: string;
+      ok: boolean;
+      status?: "success" | "failed" | "skipped";
+      durationMs?: number;
+      error?: string;
+    }
+  | {
+      /** Loop-control policy decision (stop / escalate) applied to the run. */
+      type: "loop_control";
+      agentId: AgentId;
+      action: "continue" | "stop_loop" | "escalate_human";
+      rule: string;
+      reason: string;
+      round?: number;
     };

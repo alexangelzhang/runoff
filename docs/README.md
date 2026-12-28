@@ -33,6 +33,7 @@
 - [trace-lifecycle.md](architecture/trace-lifecycle.md)
 - [governance-config.md](architecture/governance-config.md)
 - [pipeline-hooks-runtime.md](architecture/pipeline-hooks-runtime.md)
+- [orchestration-wiring.md](architecture/orchestration-wiring.md) — wired vs reserved orchestration modules
 - [memory-layers.md](architecture/memory-layers.md) — session vs persistent vs Dream
 - [security-model.md](architecture/security-model.md)
 

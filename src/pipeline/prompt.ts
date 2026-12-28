@@ -157,12 +157,19 @@ export function buildReviewPrompt(input: ReviewPromptInput): StructuredPrompt {
     staticParts.push(`## Shared Knowledge\n` + Object.entries(input.knowledge).map(([k, v]) => `- **${k}**: ${v}`).join("\n"));
   }
 
+  const contractMarkers = input.contractAssertions?.length
+    ? `\nThen, for each evaluated contract assertion, emit structured markers using its bracketed id:\n` +
+      `CONTRACT_PASS: <assertion id>\n` +
+      `CONTRACT_FAIL: <assertion id>: <why>\n` +
+      `CONTRACT_PARTIAL: <assertion id>: <why>`
+    : "";
   staticParts.push(
     `## Instructions\n` +
     `Review the ${input.candidateLabel.toLowerCase()} and respond with your analysis.\n` +
     `Then on a separate line, give the overall verdict:\n` +
     `VERDICT: APPROVED\n` +
-    `VERDICT: NEEDS_REVISION: <specific issues to fix>`
+    `VERDICT: NEEDS_REVISION: <specific issues to fix>` +
+    contractMarkers
   );
 
   const staticContext = staticParts.join("\n\n");

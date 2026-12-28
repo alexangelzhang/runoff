@@ -59,16 +59,34 @@ const STEP_TRANSITIONS: Record<StepStatus, StepStatus[]> = {
 
 const PIPELINE_TRANSITIONS: Record<PipelineStatus, PipelineStatus[]> = {
   queued: ["running", "needs_clarification"],
-  running: ["approved", "failed", "aborted", "max_rounds", "awaiting_judge", "awaiting_approval", "awaiting_plan_approval"],
+  running: [
+    "approved",
+    "failed",
+    "aborted",
+    "max_rounds",
+    "awaiting_judge",
+    "awaiting_approval",
+    "awaiting_plan_approval",
+    // Scope preflight runs again on resume and can re-enter clarification.
+    "needs_clarification",
+  ],
   needs_clarification: ["running", "failed", "aborted"],
   approved: [],
-  failed: ["running"],
-  aborted: [],
-  max_rounds: ["running"],
+  failed: ["running", "needs_clarification"],
+  aborted: ["running", "needs_clarification"],
+  max_rounds: ["running", "needs_clarification"],
   awaiting_judge: ["approved", "failed", "aborted"],
-  awaiting_approval: ["running", "failed", "aborted"],
-  awaiting_plan_approval: ["running", "failed", "aborted"],
+  awaiting_approval: ["running", "failed", "aborted", "needs_clarification"],
+  awaiting_plan_approval: ["running", "failed", "aborted", "needs_clarification"],
 };
+
+/** Runtime guard: unknown status strings are not validated by {@link assertPipelineTransition}. */
+export function isPipelineStatus(value: unknown): value is PipelineStatus {
+  return (
+    typeof value === "string" &&
+    (PIPELINE_STATUS_FILTERS as readonly string[]).includes(value)
+  );
+}
 
 export function assertStepTransition(from: StepStatus, to: StepStatus, stepName?: string): void {
   const allowed = STEP_TRANSITIONS[from];
@@ -116,6 +134,8 @@ export interface StepResult {
   contextComposition?: ContextCompositionReport;
   /** Per-assertion verdict mapping after review/evaluator steps. */
   contractAssertionCoverage?: ContractAssertionCoverage;
+  /** Review-step worktree integrity: mutation is reverted and cannot verify claims. */
+  workspaceIntegrity?: "clean" | "violation";
 }
 
 export interface StepObservationArtifactRef {
@@ -174,9 +194,17 @@ export interface StageEvaluationResult {
 }
 export type ObservationReflectionKind = "process" | "evidence" | "draft";
 
+/** Whether a claim may be treated as durable task state. Executor self-reports stay untrusted. */
+export type ObservationClaimTrust = "untrusted" | "verified";
+
 export interface ObservationClaim {
   claim: string;
   evidenceRefs: string[];
+  /**
+   * Write gate: generator/planner claims are always `untrusted`.
+   * Evaluator claims are `verified` only when inspection artifacts exist.
+   */
+  trust?: ObservationClaimTrust;
 }
 
 export interface ObservationCoverageGap {

@@ -1,5 +1,9 @@
 /**
  * File-backed MessageBus (Gate 2.3 — persist + query after restart).
+ *
+ * @unwired — created by `createControlPlane` (file mode) and covered by tests,
+ * but no runtime call site sends or subscribes in the pipeline path. See
+ * docs/architecture/orchestration-wiring.md.
  */
 
 import { randomUUID } from "node:crypto";

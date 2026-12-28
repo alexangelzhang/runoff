@@ -75,6 +75,14 @@ function validateAgents(agents: Record<string, unknown>, providers: Record<strin
         throw new Error(`Agent "${agentName}" capabilities must be an array of strings`);
       }
     }
+    if (agent.fallback !== undefined) {
+      if (typeof agent.fallback !== "string" || !agent.fallback.trim()) {
+        throw new Error(`Agent "${agentName}" fallback must be a non-empty agent name string`);
+      }
+      if (agent.fallback === agentName) {
+        throw new Error(`Agent "${agentName}" fallback cannot reference itself`);
+      }
+    }
   }
 }
 
@@ -82,6 +90,13 @@ function validateOrchestration(orch: Record<string, unknown>): void {
   const validModes = ["dag", "llm-driven", "workflow"];
   if (typeof orch.mode !== "string" || !validModes.includes(orch.mode)) {
     throw new Error(`orchestration.mode must be one of: ${validModes.join(", ")}`);
+  }
+  if (
+    orch.dispatch !== undefined &&
+    orch.dispatch !== "direct" &&
+    orch.dispatch !== "event-driven"
+  ) {
+    throw new Error('orchestration.dispatch must be "direct" or "event-driven"');
   }
   if (orch.maxHandoffs !== undefined && (typeof orch.maxHandoffs !== "number" || orch.maxHandoffs < 0)) {
     throw new Error("orchestration.maxHandoffs must be a non-negative number");

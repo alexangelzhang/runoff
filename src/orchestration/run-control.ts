@@ -4,7 +4,11 @@
 
 import type { ApprovalResponse } from "./approval.js";
 import type { RunState, RunStore } from "./run-store.js";
-import type { ResumeReusePlanReport } from "../core/state.js";
+import {
+  assertPipelineTransition,
+  isPipelineStatus,
+  type ResumeReusePlanReport,
+} from "../core/state.js";
 
 export interface RunResumePlannerSummary {
   round: number;
@@ -108,6 +112,28 @@ export function mapPipelineStatusToRunStatus(
   }
 }
 
+/**
+ * Align the RunStore's `metadata.pipelineStatus` with the authoritative checkpoint
+ * before resuming. The checkpoint is the source of truth when the projection
+ * disagrees (operator-repaired checkpoint, workspace apply failure after RunStore
+ * sync). Returns the updated run, or undefined when the run/status is unknown.
+ */
+export function realignRunStoreStatusFromCheckpoint(
+  store: RunStore,
+  input: { runId: string; checkpointStatus: string },
+): RunState | undefined {
+  const run = store.load(input.runId);
+  if (!run || !isPipelineStatus(input.checkpointStatus)) return undefined;
+  if (run.metadata?.pipelineStatus === input.checkpointStatus) return run;
+  const updated: RunState = {
+    ...run,
+    metadata: { ...run.metadata, pipelineStatus: input.checkpointStatus },
+    updatedAt: Date.now(),
+  };
+  store.save(updated);
+  return updated;
+}
+
 export function syncRunStoreFromPipeline(
   store: RunStore,
   input: {
@@ -120,6 +146,14 @@ export function syncRunStoreFromPipeline(
   },
 ): RunState {
   const existing = store.load(input.runId);
+  const previousStatus = existing?.metadata?.pipelineStatus;
+  if (
+    isPipelineStatus(previousStatus) &&
+    isPipelineStatus(input.pipelineStatus) &&
+    previousStatus !== input.pipelineStatus
+  ) {
+    assertPipelineTransition(previousStatus, input.pipelineStatus, input.sessionId);
+  }
   const now = Date.now();
   const resumePlanner = summarizeResumeReusePlanForRun(input.resumeReusePlan);
   const run: RunState = {

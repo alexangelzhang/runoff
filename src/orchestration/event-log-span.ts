@@ -3,7 +3,7 @@
  */
 
 import type { OrchestrationEvent } from "./multi-agent-types.js";
-import type { EventLogEntry } from "./event-log.js";
+import { EVENT_LOG_SCHEMA_VERSION, type EventLogEntry } from "./event-log.js";
 
 export function spanFieldsFromEvent(
   event: OrchestrationEvent,
@@ -25,6 +25,7 @@ export function enrichEventLogEntry(
 ): EventLogEntry {
   return {
     seq,
+    schemaVersion: EVENT_LOG_SCHEMA_VERSION,
     timestamp,
     runId,
     event,

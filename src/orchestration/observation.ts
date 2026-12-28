@@ -1,6 +1,7 @@
 import type { PipelineObservation } from "../core/pipeline-run-types.js";
 import type {
   ObservationClaim,
+  ObservationClaimTrust,
   ObservationCoverageGap,
   PipelineStatus,
   ResumeReusePlanReport,
@@ -9,6 +10,7 @@ import type {
   StepObservation,
   StepResult,
 } from "../core/state.js";
+import { resolveLoopHarnessRole, type LoopHarnessRole } from "./harness-role.js";
 import {
   buildStageEvaluationsFromStepResults,
   evaluateStageForStep,
@@ -19,6 +21,8 @@ import {
   buildRequiredEvidenceGaps,
 } from "./context-contract.js";
 import { summarizeCompletionContract } from "./completion-contract.js";
+import { evaluateContractCoverage } from "./contract-verdict-mapping.js";
+import { evaluateLoopControl } from "./loop-control.js";
 import type { Artifact } from "./artifacts.js";
 
 function artifactSummary(artifact: Artifact): string | undefined {
@@ -38,6 +42,32 @@ function artifactSummary(artifact: Artifact): string | undefined {
   }
 }
 
+export const UNTRUSTED_EXECUTOR_CLAIM_GAP =
+  "Executor claims are untrusted until a read-only evaluator inspects the worktree.";
+export const EVALUATOR_MUTATION_GAP =
+  "Evaluator mutated the worktree; changes were reverted and claims cannot be verified.";
+
+function hasInspectionEvidence(stepResult: StepResult): boolean {
+  return Boolean(
+    stepResult.artifacts?.some((artifact) => artifact.kind === "verdict" || artifact.kind === "review") ||
+      stepResult.filesModified?.length ||
+      stepResult.diffStat,
+  );
+}
+
+function roleForObservation(contextContract: StepContextContract): LoopHarnessRole {
+  return contextContract.harnessRole ?? resolveLoopHarnessRole(contextContract.kind);
+}
+
+export function claimTrustForRole(
+  role: LoopHarnessRole,
+  stepResult: StepResult,
+): ObservationClaimTrust {
+  if (stepResult.workspaceIntegrity === "violation") return "untrusted";
+  if (role !== "evaluator") return "untrusted";
+  return hasInspectionEvidence(stepResult) ? "verified" : "untrusted";
+}
+
 function buildEvidence(stepResult: StepResult): string[] {
   const evidence: string[] = [];
   if (stepResult.provider) evidence.push(`provider=${stepResult.provider}`);
@@ -47,6 +77,7 @@ function buildEvidence(stepResult: StepResult): string[] {
   if (stepResult.diffStat) evidence.push(`diffStat=${stepResult.diffStat}`);
   if (stepResult.reason) evidence.push(`reason=${stepResult.reason}`);
   if (stepResult.error) evidence.push(`error=${stepResult.error}`);
+  if (stepResult.workspaceIntegrity) evidence.push(`workspaceIntegrity=${stepResult.workspaceIntegrity}`);
   if (stepResult.resumeMetadata?.inputHash) evidence.push(`inputHash=${stepResult.resumeMetadata.inputHash}`);
   for (const ref of stepResult.contextComposition?.contextRefs ?? []) {
     evidence.push(`contextRef=${ref.ref}`);
@@ -69,8 +100,26 @@ function aggregatePipelineContextRefs(
   return refs.length ? refs : undefined;
 }
 
-function buildTypedCoverageGaps(stepName: string, stepResult: StepResult): ObservationCoverageGap[] {
+function buildTypedCoverageGaps(
+  stepName: string,
+  stepResult: StepResult,
+  role?: LoopHarnessRole,
+): ObservationCoverageGap[] {
   const gaps: ObservationCoverageGap[] = [];
+  if (role === "generator" && stepResult.status === "success" && !stepResult.error) {
+    gaps.push({
+      kind: "evidence",
+      detail: UNTRUSTED_EXECUTOR_CLAIM_GAP,
+      evidenceRefs: [`stepResults.${stepName}.observation.claims`],
+    });
+  }
+  if (stepResult.workspaceIntegrity === "violation") {
+    gaps.push({
+      kind: "process",
+      detail: EVALUATOR_MUTATION_GAP,
+      evidenceRefs: [`stepResults.${stepName}.workspaceIntegrity`],
+    });
+  }
   if (!stepResult.artifacts?.length) {
     gaps.push({
       kind: "evidence",
@@ -115,8 +164,14 @@ function buildTypedCoverageGaps(stepName: string, stepResult: StepResult): Obser
   return gaps;
 }
 
-function buildCoverageGaps(stepResult: StepResult): string[] {
+function buildCoverageGaps(stepResult: StepResult, role?: LoopHarnessRole): string[] {
   const gaps: string[] = [];
+  if (role === "generator" && stepResult.status === "success" && !stepResult.error) {
+    gaps.push(UNTRUSTED_EXECUTOR_CLAIM_GAP);
+  }
+  if (stepResult.workspaceIntegrity === "violation") {
+    gaps.push(EVALUATOR_MUTATION_GAP);
+  }
   if (!stepResult.filesModified?.length && stepResult.kind === "agent") {
     gaps.push("No modified files were reported by the agent response.");
   }
@@ -137,22 +192,25 @@ function buildStepClaims(
   stepResult: StepResult,
   artifactRefs: StepObservation["artifactRefs"],
   evidence: string[],
+  role: LoopHarnessRole,
   stageEvaluation?: StepObservation["stageEvaluation"],
 ): ObservationClaim[] | undefined {
   const claims: ObservationClaim[] = [];
-  const summary = summarizeStep(stepName, stepResult);
+  const trust = claimTrustForRole(role, stepResult);
+  const summary = summarizeStep(stepName, stepResult, role);
   const claimEvidenceRefs = artifactRefs.length
     ? artifactRefs.map((ref) => ref.ref)
     : evidence;
 
   if (summary) {
-    claims.push({ claim: summary, evidenceRefs: claimEvidenceRefs });
+    claims.push({ claim: summary, evidenceRefs: claimEvidenceRefs, trust });
   }
 
   if (stepResult.filesModified?.length) {
     claims.push({
       claim: `Modified ${stepResult.filesModified.length} file(s): ${stepResult.filesModified.join(", ")}.`,
       evidenceRefs: [`stepResults.${stepName}.filesModified`, ...artifactRefs.map((ref) => ref.ref)],
+      trust,
     });
   }
 
@@ -160,6 +218,7 @@ function buildStepClaims(
     claims.push({
       claim: `Diff stat: ${stepResult.diffStat}.`,
       evidenceRefs: [`stepResults.${stepName}.diffStat`, ...artifactRefs.map((ref) => ref.ref)],
+      trust,
     });
   }
 
@@ -168,6 +227,7 @@ function buildStepClaims(
     claims.push({
       claim: `Review verdict recorded${verdictArtifact.approved ? " (approved)" : " (needs revision)"}.`,
       evidenceRefs: artifactRefs.filter((ref) => ref.kind === "verdict").map((ref) => ref.ref),
+      trust,
     });
   }
 
@@ -175,6 +235,7 @@ function buildStepClaims(
     claims.push({
       claim: `Stage evaluation failed for ${stepName}.`,
       evidenceRefs: [`stepResults.${stepName}.stageEvaluation`],
+      trust,
     });
   }
 
@@ -186,6 +247,7 @@ function buildStepClaims(
       claims.push({
         claim: `Contract assertion ${row.assertionId} ${row.status}: ${row.assertion}`,
         evidenceRefs: row.evidenceRefs,
+        trust,
       });
     }
   }
@@ -193,11 +255,14 @@ function buildStepClaims(
   return claims.length ? claims : undefined;
 }
 
-function summarizeStep(stepName: string, stepResult: StepResult): string {
+function summarizeStep(stepName: string, stepResult: StepResult, role: LoopHarnessRole): string {
   if (stepResult.error) return `${stepName} ${stepResult.status}: ${stepResult.error}`;
   if (stepResult.summary) return stepResult.summary;
   if (stepResult.explanation) return stepResult.explanation;
   if (stepResult.reason) return stepResult.reason;
+  if (role === "generator") {
+    return `${stepName} reported status ${stepResult.status} (untrusted until evaluator inspection).`;
+  }
   return `${stepName} completed with status ${stepResult.status}.`;
 }
 
@@ -212,6 +277,7 @@ export function buildStepObservation(stepName: string, stepResult: StepResult): 
     producedBy: artifact.producedBy,
   }));
   const contextContract = stepResult.contextContract ?? buildFallbackStepContextContract(stepName, stepResult);
+  const role = roleForObservation(contextContract);
   const evidence = buildEvidence(stepResult);
   const requiredEvidenceGaps = buildRequiredEvidenceGaps(
     stepName,
@@ -220,7 +286,7 @@ export function buildStepObservation(stepName: string, stepResult: StepResult): 
     artifactRefs.length,
   );
   const typedCoverageGaps = [
-    ...buildTypedCoverageGaps(stepName, stepResult),
+    ...buildTypedCoverageGaps(stepName, stepResult, role),
     ...requiredEvidenceGaps,
   ];
   const draftObservation: StepObservation = {
@@ -228,7 +294,7 @@ export function buildStepObservation(stepName: string, stepResult: StepResult): 
     action: "pipeline_step_result",
     purpose: "",
     status: stepResult.status,
-    summary: summarizeStep(stepName, stepResult),
+    summary: summarizeStep(stepName, stepResult, role),
     evidence,
     coverageGaps: [],
     typedCoverageGaps,
@@ -236,22 +302,22 @@ export function buildStepObservation(stepName: string, stepResult: StepResult): 
     contextContract,
     contextComposition: stepResult.contextComposition,
   };
-  const preliminaryClaims = buildStepClaims(stepName, stepResult, artifactRefs, evidence);
+  const preliminaryClaims = buildStepClaims(stepName, stepResult, artifactRefs, evidence, role);
   const stageEvaluation = evaluateStageForStep(stepName, stepResult, {
     ...draftObservation,
     claims: preliminaryClaims,
   });
-  const claims = buildStepClaims(stepName, stepResult, artifactRefs, evidence, stageEvaluation);
+  const claims = buildStepClaims(stepName, stepResult, artifactRefs, evidence, role, stageEvaluation);
 
   return {
     schemaVersion: 1,
     action: "pipeline_step_result",
     purpose: `Report the outcome of pipeline step ${JSON.stringify(stepName)} for the next reasoning turn.`,
     status: stepResult.status,
-    summary: summarizeStep(stepName, stepResult),
+    summary: summarizeStep(stepName, stepResult, role),
     evidence,
     coverageGaps: [
-      ...buildCoverageGaps(stepResult),
+      ...buildCoverageGaps(stepResult, role),
       ...requiredEvidenceGaps.map((gap) => gap.detail),
     ],
     typedCoverageGaps,
@@ -280,8 +346,8 @@ function summarizePipeline(status: PipelineStatus, stepResults: Record<string, S
   const failed = Object.entries(stepResults).find(([, step]) => step.status === "failed");
   if (failed) return `Pipeline ${status}; step ${JSON.stringify(failed[0])} failed.`;
   const latest = latestStepName(stepResults);
-  if (latest) return `Pipeline ${status}; latest step ${JSON.stringify(latest)} completed.`;
-  return `Pipeline ${status}; no completed steps recorded.`;
+  if (latest) return `Pipeline ${status}; latest step ${JSON.stringify(latest)} finished.`;
+  return `Pipeline ${status}; no finished steps recorded.`;
 }
 
 function pipelineNextHint(
@@ -311,33 +377,6 @@ function pipelineNextHint(
   }
   if (loopAction === "escalate_human") {
     return "loopAction=escalate_human: Human decision required before the next loop tick.";
-  }
-  return undefined;
-}
-
-function resolveLoopAction(input: {
-  status: PipelineStatus;
-  failedStageCount: number;
-  hasReviewStageFail: boolean;
-}): "continue" | "stop_loop" | "escalate_human" | undefined {
-  if (
-    input.status === "awaiting_approval" ||
-    input.status === "awaiting_plan_approval" ||
-    input.status === "awaiting_judge"
-  ) {
-    return "escalate_human";
-  }
-  if (input.status === "failed" || input.status === "aborted" || input.status === "max_rounds") {
-    return "stop_loop";
-  }
-  if (input.hasReviewStageFail || input.failedStageCount >= 2) {
-    return "stop_loop";
-  }
-  if (input.failedStageCount === 1) {
-    return "escalate_human";
-  }
-  if (input.status === "approved") {
-    return "continue";
   }
   return undefined;
 }
@@ -471,6 +510,7 @@ function buildPipelineClaims(input: {
     {
       claim: input.summary,
       evidenceRefs: input.evidence,
+      trust: stepClaims.some((claim) => claim.trust === "verified") ? "verified" : "untrusted",
     },
     ...stepClaims,
   ];
@@ -541,6 +581,19 @@ export function buildPipelineObservation(input: {
       coverageGaps.push(`Stage evaluation failed for ${evaluation.stepName}.`);
     }
   }
+  const contractCoverage = input.completionContract?.latestAssertionCoverage;
+  if (contractCoverage) {
+    const evaluation = evaluateContractCoverage(contractCoverage);
+    for (const id of evaluation.failing) {
+      coverageGaps.push(`Completion contract assertion ${id} failed the last review.`);
+    }
+    for (const id of evaluation.partial) {
+      coverageGaps.push(`Completion contract assertion ${id} was only partially covered.`);
+    }
+    for (const id of evaluation.unknown) {
+      coverageGaps.push(`Completion contract assertion ${id} was not cited by the last review.`);
+    }
+  }
 
   const summary = summarizePipeline(input.status, input.stepResults, input.error);
   const typedCoverageGaps = buildPipelineTypedCoverageGaps(input);
@@ -550,13 +603,12 @@ export function buildPipelineObservation(input: {
     evidence,
   });
 
-  const loopAction = resolveLoopAction({
+  const loopAction = evaluateLoopControl({
     status: input.status,
-    failedStageCount,
-    hasReviewStageFail: stageEvaluations.some(
-      (entry) => entry.overallStatus === "fail" && entry.kind === "review",
-    ),
-  });
+    round: input.rounds,
+    stepResults: input.stepResults,
+    contractCoverage: input.completionContract?.latestAssertionCoverage,
+  }).action;
 
   const contextRefs = aggregatePipelineContextRefs(input.stepResults);
   if (contextRefs?.length) {

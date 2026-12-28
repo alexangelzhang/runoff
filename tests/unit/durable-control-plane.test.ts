@@ -10,6 +10,7 @@ import { FileRunStore } from "../../src/orchestration/durable-run-store.ts";
 import { createControlPlane } from "../../src/orchestration/control-plane.ts";
 import {
   pauseRunForApproval,
+  realignRunStoreStatusFromCheckpoint,
   resumeRunAfterApproval,
   syncRunStoreFromPipeline,
 } from "../../src/orchestration/run-control.ts";
@@ -209,6 +210,110 @@ test("syncRunStoreFromPipeline stores resume planner summary in metadata", () =>
       ],
       skippedHidden: 0,
     });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("syncRunStoreFromPipeline enforces pipeline status transitions", () => {
+  const dir = mkdtempSync(join(tmpdir(), "llm-sync-transition-"));
+  try {
+    const store = new FileRunStore(join(dir, "runs"));
+    syncRunStoreFromPipeline(store, {
+      runId: "trace-transition",
+      sessionId: "session-transition",
+      round: 1,
+      pipelineStatus: "running",
+    });
+    // Repeated sync with the same status is a no-op, not a transition.
+    syncRunStoreFromPipeline(store, {
+      runId: "trace-transition",
+      sessionId: "session-transition",
+      round: 1,
+      pipelineStatus: "running",
+    });
+    syncRunStoreFromPipeline(store, {
+      runId: "trace-transition",
+      sessionId: "session-transition",
+      round: 1,
+      pipelineStatus: "approved",
+    });
+    assert.throws(
+      () =>
+        syncRunStoreFromPipeline(store, {
+          runId: "trace-transition",
+          sessionId: "session-transition",
+          round: 2,
+          pipelineStatus: "running",
+        }),
+      /Invalid pipeline status transition.*approved/,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("syncRunStoreFromPipeline allows resume transitions after failure / clarification", () => {
+  const dir = mkdtempSync(join(tmpdir(), "llm-sync-resume-transition-"));
+  try {
+    const store = new FileRunStore(join(dir, "runs"));
+    const base = {
+      runId: "trace-resume-transition",
+      sessionId: "session-resume-transition",
+      round: 1,
+    };
+    syncRunStoreFromPipeline(store, { ...base, pipelineStatus: "running" });
+    syncRunStoreFromPipeline(store, { ...base, pipelineStatus: "max_rounds" });
+    assert.doesNotThrow(() =>
+      syncRunStoreFromPipeline(store, { ...base, pipelineStatus: "running" }),
+    );
+    syncRunStoreFromPipeline(store, { ...base, pipelineStatus: "needs_clarification" });
+    assert.doesNotThrow(() =>
+      syncRunStoreFromPipeline(store, { ...base, pipelineStatus: "running" }),
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("realignRunStoreStatusFromCheckpoint resets a stale projection before resume", () => {
+  const dir = mkdtempSync(join(tmpdir(), "llm-sync-realign-"));
+  try {
+    const store = new FileRunStore(join(dir, "runs"));
+    const base = {
+      runId: "trace-realign",
+      sessionId: "session-realign",
+      round: 1,
+    };
+    syncRunStoreFromPipeline(store, { ...base, pipelineStatus: "running" });
+    syncRunStoreFromPipeline(store, { ...base, pipelineStatus: "approved" });
+
+    // The checkpoint is authoritative: an operator-repaired / failed checkpoint
+    // must realign the stale RunStore projection so resume transitions validate.
+    const realigned = realignRunStoreStatusFromCheckpoint(store, {
+      runId: "trace-realign",
+      checkpointStatus: "failed",
+    });
+    assert.equal(realigned?.metadata?.pipelineStatus, "failed");
+    assert.equal(store.load("trace-realign")?.metadata?.pipelineStatus, "failed");
+    assert.doesNotThrow(() =>
+      syncRunStoreFromPipeline(store, { ...base, pipelineStatus: "running" }),
+    );
+
+    // Unknown statuses are ignored rather than written into the projection.
+    const unchanged = realignRunStoreStatusFromCheckpoint(store, {
+      runId: "trace-realign",
+      checkpointStatus: "not-a-status",
+    });
+    assert.equal(unchanged, undefined);
+    assert.equal(store.load("trace-realign")?.metadata?.pipelineStatus, "running");
+    assert.equal(
+      realignRunStoreStatusFromCheckpoint(store, {
+        runId: "missing-run",
+        checkpointStatus: "failed",
+      }),
+      undefined,
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

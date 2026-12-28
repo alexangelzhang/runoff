@@ -1,8 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { StepResult } from "../../src/core/state.ts";
-import { createCodeArtifact, createDiffArtifact } from "../../src/orchestration/artifacts.ts";
-import { buildPipelineObservation, buildStepObservation } from "../../src/orchestration/observation.ts";
+import { createCodeArtifact, createDiffArtifact, createVerdictArtifact } from "../../src/orchestration/artifacts.ts";
+import {
+  buildPipelineObservation,
+  buildStepObservation,
+  EVALUATOR_MUTATION_GAP,
+  UNTRUSTED_EXECUTOR_CLAIM_GAP,
+} from "../../src/orchestration/observation.ts";
 
 test("buildStepObservation summarizes successful step with artifact references", () => {
   const result: StepResult = {
@@ -43,8 +48,14 @@ test("buildStepObservation summarizes successful step with artifact references",
   assert.equal(observation.summary, "Updated the retry policy.");
   assert.ok(observation.evidence.includes("provider=codex"));
   assert.ok(observation.evidence.includes("filesModified=src/retry.ts"));
-  assert.deepEqual(observation.coverageGaps, []);
-  assert.deepEqual(observation.typedCoverageGaps, []);
+  assert.ok(observation.coverageGaps.includes(UNTRUSTED_EXECUTOR_CLAIM_GAP));
+  assert.deepEqual(observation.typedCoverageGaps, [
+    {
+      kind: "evidence",
+      detail: UNTRUSTED_EXECUTOR_CLAIM_GAP,
+      evidenceRefs: ["stepResults.implement.observation.claims"],
+    },
+  ]);
   assert.deepEqual(observation.artifactRefs, [
     {
       artifactId: undefined,
@@ -60,14 +71,17 @@ test("buildStepObservation summarizes successful step with artifact references",
     {
       claim: "Updated the retry policy.",
       evidenceRefs: ["stepResults.implement.artifacts[0]"],
+      trust: "untrusted",
     },
     {
       claim: "Modified 1 file(s): src/retry.ts.",
       evidenceRefs: ["stepResults.implement.filesModified", "stepResults.implement.artifacts[0]"],
+      trust: "untrusted",
     },
     {
       claim: "Diff stat: 1 file changed, 3 insertions(+).",
       evidenceRefs: ["stepResults.implement.diffStat", "stepResults.implement.artifacts[0]"],
+      trust: "untrusted",
     },
   ]);
   assert.equal(observation.contextContract?.kind, "implement");
@@ -146,7 +160,14 @@ test("buildStepObservation fallback contract accepts text code artifacts", () =>
   assert.deepEqual(observation.contextContract?.requiredEvidence, ["code", "artifacts"]);
   assert.equal(observation.coverageGaps.includes('Missing required evidence "filesModified" from step context contract.'), false);
   assert.equal(observation.coverageGaps.includes('Missing required evidence "diffStat" from step context contract.'), false);
-  assert.deepEqual(observation.typedCoverageGaps, []);
+  assert.deepEqual(observation.typedCoverageGaps, [
+    {
+      kind: "evidence",
+      detail: UNTRUSTED_EXECUTOR_CLAIM_GAP,
+      evidenceRefs: ["stepResults.generate.observation.claims"],
+    },
+  ]);
+  assert.ok(observation.claims?.every((claim) => claim.trust === "untrusted"));
 });
 
 test("buildPipelineObservation summarizes pause states with next action", () => {
@@ -182,7 +203,7 @@ test("buildPipelineObservation summarizes pause states with next action", () => 
     },
   ]);
   assert.equal(observation.stageEvaluations?.[0]?.kind, "implement");
-  assert.equal(observation.claims?.[0]?.claim, "Pipeline awaiting_judge; latest step \"implement\" completed.");
+  assert.equal(observation.claims?.[0]?.claim, 'Pipeline awaiting_judge; latest step "implement" finished.');
   assert.match(observation.nextHint ?? "", /runoff_race_apply/);
   assert.equal(observation.loopAction, "escalate_human");
 });
@@ -277,6 +298,48 @@ test("buildPipelineObservation aggregates step-level claims when present", () =>
 
   assert.ok(observation.claims?.some((claim) => claim.claim === "Updated retry behavior."));
   assert.ok(observation.claims?.some((claim) => claim.evidenceRefs.includes("stepResults.implement.artifacts[0]")));
+  assert.ok(observation.claims?.every((claim) => claim.trust === "untrusted"));
+});
+
+test("buildStepObservation does not mark implement claims verified", () => {
+  const observation = buildStepObservation("implement", {
+    status: "success",
+    kind: "agent",
+    summary: "I finished the feature.",
+    filesModified: ["src/foo.ts"],
+    diffStat: "1 file changed",
+  });
+
+  assert.ok(observation.claims?.length);
+  assert.ok(observation.claims?.every((claim) => claim.trust === "untrusted"));
+  assert.ok(observation.coverageGaps.includes(UNTRUSTED_EXECUTOR_CLAIM_GAP));
+});
+
+test("buildStepObservation marks review claims verified when inspection artifacts exist", () => {
+  const observation = buildStepObservation("review", {
+    status: "success",
+    kind: "text",
+    summary: "Needs a unit test.",
+    artifacts: [createVerdictArtifact(false, "Add a unit test for the retry timeout.", { producedBy: "review" })],
+  });
+
+  assert.ok(observation.claims?.length);
+  assert.ok(observation.claims?.every((claim) => claim.trust === "verified"));
+  assert.ok(!observation.coverageGaps.includes(UNTRUSTED_EXECUTOR_CLAIM_GAP));
+  assert.ok(observation.claims?.some((claim) => /needs revision/.test(claim.claim)));
+});
+
+test("buildStepObservation keeps review claims untrusted after worktree mutation", () => {
+  const observation = buildStepObservation("review", {
+    status: "success",
+    kind: "text",
+    summary: "Looks good.",
+    workspaceIntegrity: "violation",
+    artifacts: [createVerdictArtifact(true, "Approved.", { producedBy: "review" })],
+  });
+
+  assert.ok(observation.claims?.every((claim) => claim.trust === "untrusted"));
+  assert.ok(observation.coverageGaps.includes(EVALUATOR_MUTATION_GAP));
 });
 
 test("buildPipelineObservation aggregates contextRefs from step contextComposition", () => {
@@ -357,4 +420,39 @@ test("buildPipelineObservation exposes resume reuse planner decisions", () => {
         gap.evidenceRefs?.includes("pipeline.resumeReusePlan.entries.generate"),
     ),
   );
+});
+
+test("buildPipelineObservation surfaces failing completion-contract assertions as coverage gaps", () => {
+  const observation = buildPipelineObservation({
+    status: "approved",
+    traceId: "trace-contract-gap",
+    stepResults: { review: { status: "success", round: 1, provider: "mock" } },
+    completionContract: {
+      schemaVersion: 1,
+      sessionId: "sess-contract-gap",
+      specSummary: "spec",
+      assertionCount: 2,
+      assertions: [
+        { id: "ac-1", assertion: "Must preserve public API", source: "acceptance_criteria", testable: true },
+        { id: "ac-2", assertion: "Must add unit test", source: "acceptance_criteria", testable: true },
+      ],
+      latestAssertionCoverage: {
+        schemaVersion: 1,
+        stepName: "review",
+        round: 1,
+        verdictApproved: true,
+        mappings: [
+          { assertionId: "ac-1", assertion: "Must preserve public API", status: "pass", evidenceRefs: [] },
+          { assertionId: "ac-2", assertion: "Must add unit test", status: "fail", evidenceRefs: [] },
+        ],
+        passCount: 1,
+        failCount: 1,
+        partialCount: 0,
+        unknownCount: 0,
+      },
+    },
+  });
+
+  assert.ok(observation.coverageGaps.some((gap) => gap.includes("ac-2") && gap.includes("failed")));
+  assert.ok(!observation.coverageGaps.some((gap) => gap.includes("ac-1")));
 });

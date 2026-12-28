@@ -76,6 +76,11 @@ scripts/ts/ci/check-ipc-sync.ts — CI helper: TS/Python IPC constants must matc
 | 改 LRU 缓存 | `src/routing/cache.ts` |
 | 改 candidate 模型 | `src/core/candidate.ts` |
 | 改 orchestration / OODA loop | `src/orchestration/orchestrator.ts` |
+| 改运行态写入 / step 级持久化 | `src/orchestration/run-state-store.ts`；`pipeline-runner.ts` `onStepOutcome` |
+| 改能力路由 / fallback | `src/orchestration/capability-routing.ts`、`registry.ts`、`orchestrator.ts` |
+| 改契约 verdict 映射 | `src/orchestration/contract-verdict-mapping.ts` |
+| 改事件驱动调度 | `src/orchestration/event-driven-dispatch.ts`、`orchestration.dispatch` |
+| 改 loop control（停止/升级） | `src/orchestration/loop-control.ts`（observation.loopAction + runner round 边界） |
 | 改 AgentGraph 编译/动态注入 | `src/orchestration/agent-graph.ts` |
 | 改编排层单步 / Agent 执行 (B8) | `step-execution.ts`, `pipeline-step-agent.ts`, `step-runner.ts` |
 | Provider race 合并 | `src/orchestration/race-merge.ts` |
@@ -106,9 +111,11 @@ scripts/ts/ci/check-ipc-sync.ts — CI helper: TS/Python IPC constants must matc
 
 ## 架构陷阱
 
-**DAG review short-circuit（已修复）**：`DAGOrchestrator.onStepComplete` 在所有步骤完成时仍返回 `{type:"done", success:true}`，但 `pipeline-runner` 不再把「计划步骤跑完」等同于 `approved`。当完成步是 review 且带有 verdict 时，会落到 verdict 处理：`NEEDS_REVISION` 可进入下一 round；无 review verdict 的流水线仍可在 `done` 时直接通过。
+**DAG review short-circuit（已修复）**：`DAGOrchestrator.onStepComplete` 在所有步骤完成时仍返回 `{type:"done", success:true}`，但 `pipeline-runner` 不再把「计划步骤跑完」等同于 `approved`。当完成步是 review 且带有 verdict 时，会落到 verdict 处理：`NEEDS_REVISION` 结束本轮并进入下一 round；无 review verdict 的流水线仍可在 `done` 时直接通过。
 
-**注意**：`stepFailed=true`（implement `response.failed`）仍会立刻把 `finalStatus` 标为 failed，与 review-driven retry 是两条路径。`llm-driven` 的 `onStepComplete` 还可在同轮返回 `continue → implement`；DAG 的跨轮 retry 依赖上述 runner 语义。
+**失败恢复（RoundControl）**：`response.failed` 只走 `onStepFailed`，不写入 orchestrator `results`。`RecoveryAction` 由 runner 执行：`retry`/`fallback` 结束本轮并允许下一 round（`fallback` 未注册则硬失败；同 agent fallback 降为 retry）；`skip` 为 `running → skipped` 并可继续本轮下游；`abort` 立即 `failed` 并保留 reason。同轮不重跑失败步。`attempt` 是该 step 的失败次数，不是 round。`onStepComplete` 的 `continue → implement` 只是跨轮意图，runner 不会在同轮执行。
+
+**注意**：implement 硬失败若无 `retry`/`skip` 仍会让流水线 `failed`。末轮再请求 `retry`/`fallback` 也是 `failed`，不是 `max_rounds`（`max_rounds` 留给审查循环耗尽）。
 
 **opencode 在 linked worktree 里追溯源仓库（已修复）**：opencode 通过 `.git` 文件追溯到源仓库，忽略 worktree 内的目标代码。已通过在 `task_runner._execute_delegate_or_stub` 里注入 `--dir <exec_dir>` 修复——`exec_dir` 是 worktree 创建后才确定的实际工作目录。
 

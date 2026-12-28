@@ -143,6 +143,12 @@ async function createAndGatePlan(opts: PipelineExecutionOptions): Promise<Resolv
   }
 }
 
+/**
+ * Legacy entry: orchestrator loop without the plan gate.
+ *
+ * @unwired — no in-repo caller; prefer `runPipelineExecution` (which gates the
+ * plan and wires `ExecutionPlan` / `AgentGraph` into the DAG loop).
+ */
 export async function runPipelineOrchestratorLoop(
   opts: PipelineExecutionOptions,
 ): Promise<{ finalStatus: PipelineStatus; completedRounds: number; endRound: number }> {
@@ -193,7 +199,7 @@ export async function runPipelineExecution(
     loopOpts.agentTools = buildAgentToolRegistry(registry, normalized.agents);
     logger.info(
       "orchestrator",
-      `Agent-as-tool registry ready (${loopOpts.agentTools.size} tools)`,
+      `Agent-as-tool registry ready (${loopOpts.agentTools.size} tools); reserved — the DAG loop does not invoke it yet`,
     );
   }
   if (opts.eventLog) {

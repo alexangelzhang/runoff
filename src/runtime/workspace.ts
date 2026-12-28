@@ -299,4 +299,63 @@ export class SessionWorkspace {
     } catch { /* ignore */ }
     activeWorkspaces.delete(this);
   }
+
+  static async snapshotReadOnly(workDir: string): Promise<WorktreeReadOnlySnapshot> {
+    const result = await SessionWorkspace.runPython("snapshot", { worktree: workDir });
+    if (typeof result.head !== "string" || typeof result.fingerprint !== "string") {
+      throw new Error("Workspace snapshot returned invalid shape");
+    }
+    return {
+      head: result.head,
+      stashSha: typeof result.stashSha === "string" ? result.stashSha : "",
+      fingerprint: result.fingerprint,
+    };
+  }
+
+  static async enforceReadOnly(
+    workDir: string,
+    snapshot: WorktreeReadOnlySnapshot,
+  ): Promise<EvaluatorReadOnlyResult> {
+    const args: Record<string, string | number> = {
+      worktree: workDir,
+      head: snapshot.head,
+      fingerprint: snapshot.fingerprint,
+    };
+    if (snapshot.stashSha) args["stash-sha"] = snapshot.stashSha;
+    const result = await SessionWorkspace.runPython("enforce-readonly", args);
+    const files = Array.isArray(result.files)
+      ? result.files.filter((item): item is string => typeof item === "string")
+      : [];
+    return {
+      mutated: result.mutated === true,
+      restored: result.restored === true,
+      files,
+    };
+  }
+}
+
+export interface WorktreeReadOnlySnapshot {
+  head: string;
+  stashSha: string;
+  fingerprint: string;
+}
+
+export interface EvaluatorReadOnlyResult {
+  mutated: boolean;
+  restored: boolean;
+  files: string[];
+}
+
+export async function snapshotWorktreeForReadOnly(
+  workDir: string,
+): Promise<WorktreeReadOnlySnapshot | null> {
+  if (!(await resolveRepoRoot(workDir))) return null;
+  return SessionWorkspace.snapshotReadOnly(workDir);
+}
+
+export async function enforceWorktreeReadOnly(
+  workDir: string,
+  snapshot: WorktreeReadOnlySnapshot,
+): Promise<EvaluatorReadOnlyResult> {
+  return SessionWorkspace.enforceReadOnly(workDir, snapshot);
 }

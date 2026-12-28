@@ -81,6 +81,78 @@ def git_bytes(cmd_args, cwd):
         raise RuntimeError(f"Git {' '.join(cmd_args)} failed:\n{result.stderr.decode('utf-8', 'ignore').strip()}")
     return result.stdout
 
+
+def _worktree_fingerprint(worktree_path):
+    head = git(["rev-parse", "HEAD"], worktree_path)
+    porcelain = git(["status", "--porcelain=v1", "-uall"], worktree_path)
+    digest = hashlib.sha256(f"{head}\n{porcelain}".encode("utf-8")).hexdigest()
+    return head, porcelain, digest
+
+
+def _porcelain_files(porcelain):
+    files = []
+    for line in porcelain.splitlines():
+        raw = line[3:] if len(line) > 3 else line.strip()
+        if " -> " in raw:
+            raw = raw.split(" -> ", 1)[1]
+        path = raw.strip().strip('"')
+        if path:
+            files.append(path)
+    return files
+
+
+def do_snapshot(args):
+    worktree_path = args.worktree
+    try:
+        git(["add", "-A"], worktree_path)
+        try:
+            stash_sha = git(["stash", "create"], worktree_path)
+        except Exception:
+            stash_sha = ""
+        git(["reset", "--mixed"], worktree_path)
+        head, _porcelain, fingerprint = _worktree_fingerprint(worktree_path)
+        sys.stdout.write(json.dumps({
+            "head": head,
+            "stashSha": stash_sha or "",
+            "fingerprint": fingerprint,
+        }))
+    except Exception as e:
+        sys.stdout.write(json.dumps({"error": str(e)}))
+        sys.exit(1)
+
+
+def do_enforce_readonly(args):
+    worktree_path = args.worktree
+    try:
+        head, porcelain, fingerprint = _worktree_fingerprint(worktree_path)
+        files = set(_porcelain_files(porcelain))
+        if head != args.head:
+            try:
+                named = git(["diff", "--name-only", args.head, "HEAD"], worktree_path)
+                files.update(f for f in named.split("\n") if f.strip())
+            except Exception:
+                pass
+        mutated = fingerprint != args.fingerprint or head != args.head
+        restored = False
+        if mutated:
+            git(["reset", "--hard", args.head], worktree_path)
+            git(["clean", "-fd"], worktree_path)
+            if args.stash_sha:
+                try:
+                    git(["stash", "apply", "--quiet", args.stash_sha], worktree_path)
+                except Exception:
+                    git(["checkout", args.stash_sha, "--", "."], worktree_path)
+            restored = True
+        sys.stdout.write(json.dumps({
+            "mutated": mutated,
+            "restored": restored,
+            "files": sorted(files),
+        }))
+    except Exception as e:
+        sys.stdout.write(json.dumps({"error": str(e)}))
+        sys.exit(1)
+
+
 class RepoLock:
     """Read/Write-like cross-process directory lock.
     Multiple processes sharing the same shared_lock_key can access concurrently.
@@ -448,6 +520,17 @@ def main():
     p_lock.add_argument("--owner-pid", type=int, required=True)
     p_lock.add_argument("--shared-lock-key", default="")
     p_lock.set_defaults(func=do_lock)
+
+    p_snapshot = subparsers.add_parser("snapshot")
+    p_snapshot.add_argument("--worktree", required=True)
+    p_snapshot.set_defaults(func=do_snapshot)
+
+    p_readonly = subparsers.add_parser("enforce-readonly")
+    p_readonly.add_argument("--worktree", required=True)
+    p_readonly.add_argument("--head", required=True)
+    p_readonly.add_argument("--fingerprint", required=True)
+    p_readonly.add_argument("--stash-sha", default="")
+    p_readonly.set_defaults(func=do_enforce_readonly)
 
     args = parser.parse_args()
     args.func(args)

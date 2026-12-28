@@ -12,14 +12,60 @@ import type {
 
 const FAIL_PATTERN =
   /\b(fail(?:ed|ure|s)?|missing|not met|unmet|violate[ds]?|incorrect|broken|absent|without)\b/i;
-const PASS_PATTERN = /\b(pass(?:ed|es)?|met|satisf(?:ied|ies)|correct|complete|verified|ok)\b/i;
+const PASS_PATTERN =
+  /\b(pass(?:ed|es)?|met|satisf(?:ied|ies)|correct|complete|verified|ok)\b/i;
+const STRUCTURED_MARKER_RE = /^[ \t]*CONTRACT_(PASS|FAIL|PARTIAL)[ \t]*:[ \t]*(.+)$/gim;
+
+export interface StructuredAssertionVerdict {
+  status: "pass" | "fail" | "partial";
+  detail: string;
+}
 
 function tokenize(text: string): string[] {
   return (text.toLowerCase().match(/[a-z0-9_]+/g) ?? []).filter((token) => token.length > 2);
 }
 
+function findIdIndex(text: string, id: string): number {
+  const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = new RegExp(`(?:^|[^A-Za-z0-9_-])(${escaped})(?=$|[^A-Za-z0-9_-])`).exec(text);
+  if (!match) return -1;
+  return match.index + match[0].indexOf(match[1]!);
+}
+
+function idAppearsIn(text: string, id: string): boolean {
+  return findIdIndex(text, id) >= 0;
+}
+
+/**
+ * Deterministic per-assertion verdicts from explicit review markers:
+ *   CONTRACT_PASS: ac-1
+ *   CONTRACT_FAIL: ac-2 missing unit test
+ *   CONTRACT_PARTIAL: ac-3
+ * Later markers win over earlier ones. Takes precedence over text heuristics.
+ */
+export function parseStructuredAssertionVerdicts(
+  assertions: ContractAssertion[],
+  reviewText: string,
+): Map<string, StructuredAssertionVerdict> {
+  const verdicts = new Map<string, StructuredAssertionVerdict>();
+  for (const match of reviewText.matchAll(STRUCTURED_MARKER_RE)) {
+    const marker = match[1]!.toUpperCase();
+    const status: StructuredAssertionVerdict["status"] =
+      marker === "PASS" ? "pass" : marker === "FAIL" ? "fail" : "partial";
+    const payload = match[2]!.trim();
+    for (const assertion of assertions) {
+      if (!idAppearsIn(payload, assertion.id)) continue;
+      verdicts.set(assertion.id, {
+        status,
+        detail: `Structured marker CONTRACT_${marker}: ${payload.slice(0, 200)}`,
+      });
+    }
+  }
+  return verdicts;
+}
+
 function assertionMentioned(assertion: ContractAssertion, text: string): boolean {
-  if (text.includes(assertion.id)) return true;
+  if (idAppearsIn(text, assertion.id)) return true;
   const assertionTokens = new Set(tokenize(assertion.assertion));
   const textTokens = new Set(tokenize(text));
   let overlap = 0;
@@ -31,7 +77,7 @@ function assertionMentioned(assertion: ContractAssertion, text: string): boolean
 }
 
 function snippetAroundAssertion(assertion: ContractAssertion, text: string): string {
-  const idIndex = text.indexOf(assertion.id);
+  const idIndex = findIdIndex(text, assertion.id);
   if (idIndex >= 0) {
     return text.slice(Math.max(0, idIndex - 120), Math.min(text.length, idIndex + 200));
   }
@@ -46,10 +92,20 @@ function mapAssertionStatus(
   reviewText: string,
   verdictApproved: boolean,
   stepName: string,
+  structured?: StructuredAssertionVerdict,
 ): ContractAssertionMapping {
+  const evidenceRefs = [`stepResults.${stepName}.observation.contractAssertionCoverage`];
+  if (structured) {
+    return {
+      assertionId: assertion.id,
+      assertion: assertion.assertion,
+      status: structured.status,
+      evidenceRefs,
+      detail: structured.detail,
+    };
+  }
   const mentioned = assertionMentioned(assertion, reviewText);
   const snippet = snippetAroundAssertion(assertion, reviewText);
-  const evidenceRefs = [`stepResults.${stepName}.observation.contractAssertionCoverage`];
 
   if (!mentioned) {
     const status: ContractAssertionVerdictStatus = verdictApproved ? "pass" : "unknown";
@@ -106,8 +162,18 @@ export function mapVerdictToContractAssertions(input: {
   reviewText: string;
   verdictApproved: boolean;
 }): ContractAssertionCoverage {
+  const structured = parseStructuredAssertionVerdicts(
+    input.contract.assertions,
+    input.reviewText,
+  );
   const mappings = input.contract.assertions.map((assertion) =>
-    mapAssertionStatus(assertion, input.reviewText, input.verdictApproved, input.stepName),
+    mapAssertionStatus(
+      assertion,
+      input.reviewText,
+      input.verdictApproved,
+      input.stepName,
+      structured.get(assertion.id),
+    ),
   );
   return {
     schemaVersion: 1,
@@ -119,6 +185,42 @@ export function mapVerdictToContractAssertions(input: {
     failCount: countStatus(mappings, "fail"),
     partialCount: countStatus(mappings, "partial"),
     unknownCount: countStatus(mappings, "unknown"),
+  };
+}
+
+export interface ContractCoverageEvaluation {
+  /** Approved overall verdict and every assertion pass. */
+  complete: boolean;
+  failing: string[];
+  partial: string[];
+  unknown: string[];
+}
+
+/** Structured completion check over a contract assertion coverage snapshot. */
+export function evaluateContractCoverage(
+  coverage: ContractAssertionCoverage | undefined,
+): ContractCoverageEvaluation {
+  if (!coverage) {
+    return { complete: false, failing: [], partial: [], unknown: [] };
+  }
+  const failing = coverage.mappings
+    .filter((row) => row.status === "fail")
+    .map((row) => row.assertionId);
+  const partial = coverage.mappings
+    .filter((row) => row.status === "partial")
+    .map((row) => row.assertionId);
+  const unknown = coverage.mappings
+    .filter((row) => row.status === "unknown" || row.status === "pending")
+    .map((row) => row.assertionId);
+  return {
+    complete:
+      coverage.verdictApproved &&
+      failing.length === 0 &&
+      partial.length === 0 &&
+      unknown.length === 0,
+    failing,
+    partial,
+    unknown,
   };
 }
 

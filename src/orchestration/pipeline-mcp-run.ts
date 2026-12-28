@@ -9,7 +9,7 @@ import { forkPipelineForRun, resolveReviewStepName } from "./runtime-pipeline.js
 import { createControlPlane } from "./control-plane.js";
 import { createPipelineCostTracker, runPipelineExecution } from "./pipeline-execution.js";
 import { createExecutionGovernance } from "./execution-governance.js";
-import { syncRunStoreFromPipeline } from "./run-control.js";
+import { syncRunStoreFromPipeline, realignRunStoreStatusFromCheckpoint } from "./run-control.js";
 import type { MutablePipelineRunState } from "./pipeline-runner.js";
 import {
   saveCheckpoint,
@@ -112,6 +112,15 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
   let raceCandidates = resumeState.raceCandidates;
   const skipPlanApproval = resumeState.skipPlanApproval;
   const resumedState = resumeState.resumedState;
+  if (resumedState) {
+    // Checkpoint is authoritative for pipeline status: realign a stale RunStore
+    // projection (operator-repaired checkpoint, workspace apply failure) before
+    // the resume transition is validated.
+    realignRunStoreStatusFromCheckpoint(controlPlane.runStore, {
+      runId: traceId,
+      checkpointStatus: resumedState.status,
+    });
+  }
   let scopePreflight: ScopePreflightReport | undefined = resumedState?.scopePreflight;
 
   if (setPipelineTraceId) setPipelineTraceId(traceId);
@@ -290,6 +299,7 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
       governance,
       runStore: controlPlane.runStore,
       eventLog: controlPlane.eventLog,
+      messageBus: controlPlane.messageBus,
       skipPlanApproval,
       state: runState,
       pipelineSessionId: sessionId,
@@ -307,6 +317,10 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
       completionContract,
       signal,
       onStepComplete: (ctx) => hooks.onStepComplete(ctx),
+      // Step-level checkpoint: a crash mid-round keeps the steps already finished.
+      onStepOutcome: async ({ round: stepRound }) => {
+        await saveCheckpoint(sessionId, checkpointSnapshot(stepRound));
+      },
       onRoundComplete: async (currentRound) => {
         syncRunStoreFromPipeline(controlPlane.runStore, {
           runId: traceId,

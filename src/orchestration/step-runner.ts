@@ -11,6 +11,7 @@ import {
   type SchedulerContext,
   type StepOutcome,
 } from "./step-execution.js";
+import { failedStepOutcome } from "./pipeline-runner-helpers.js";
 
 export interface StepRunner {
   executeStep(stepName: string, ctx: SchedulerContext): Promise<StepOutcome>;
@@ -24,7 +25,18 @@ export class AgentStepRunner implements StepRunner {
   ) {}
 
   async executeStep(stepName: string, ctx: SchedulerContext): Promise<StepOutcome> {
+    if (ctx.agentOverride && !this.registry.get(ctx.agentOverride)) {
+      return failedStepOutcome(
+        stepName,
+        ctx.round,
+        `Fallback agent not registered: ${ctx.agentOverride}`,
+      );
+    }
     const agent = this.registry.get(agentId(stepName));
+    if (ctx.agentOverride) {
+      // Override is identity/governance only; still execute the requested step.
+      return executePipelineStep(this.config, stepName, ctx);
+    }
     if (agent instanceof PipelineStepAgent) {
       return agent.executeWithContext(ctx);
     }

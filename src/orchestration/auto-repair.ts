@@ -7,6 +7,11 @@
  * 2. Selects a repair strategy (upgrade provider, adjust prompt, skip, etc.)
  * 3. Retries the step with the repair applied
  *
+ * @unwired — covered by unit tests only; the DAG loop recovers through
+ * `Orchestrator.onStepFailed` + `round-control.ts` (`retry` / `fallback` /
+ * `skip` / `abort`). Wire this into a custom orchestrator before relying on it.
+ * See docs/architecture/orchestration-wiring.md.
+ *
  * Integrates with:
  * - state.ts StepResult (failure input)
  * - guardrails.ts TripwireError (guardrail failures)

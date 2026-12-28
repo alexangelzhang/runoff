@@ -159,7 +159,21 @@ export class AgentRegistry {
   ): AgentRegistry {
     const registry = new AgentRegistry();
     const configs = AgentRegistry.legacyStepsToAgentConfigs(config.pipeline, reviewStepName);
-    for (const agentConfig of configs) {
+    const declared = config.agents ?? {};
+    for (const legacyConfig of configs) {
+      const stepName = String(legacyConfig.id);
+      const entry = declared[stepName];
+      const agentConfig: AgentConfig = entry
+        ? {
+            id: legacyConfig.id,
+            role: entry.role,
+            providerName: entry.provider || legacyConfig.providerName,
+            capabilities: entry.capabilities?.length
+              ? (entry.capabilities as AgentCapability[])
+              : legacyConfig.capabilities,
+            maxRounds: entry.maxRounds ?? legacyConfig.maxRounds,
+          }
+        : legacyConfig;
       registry.registerInstance(new PipelineStepAgent(agentConfig, config));
     }
     return registry;

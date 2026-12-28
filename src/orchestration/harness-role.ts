@@ -69,6 +69,6 @@ export function harnessRoleScopeNote(role: LoopHarnessRole): string {
     case "generator":
       return "Generator role: implement against the contract; do not approve or score your own output.";
     case "evaluator":
-      return "Evaluator role: assume defects exist; cite evidence from diffs, artifacts, and verification output.";
+      return "Evaluator role: assume defects exist; cite evidence from diffs, artifacts, and verification output. Do not modify the worktree; the filesystem is read-only for this step.";
   }
 }

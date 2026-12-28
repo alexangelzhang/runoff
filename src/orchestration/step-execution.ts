@@ -45,6 +45,11 @@ import {
   recordPromptVersion,
 } from "../observability/prompt-version.js";
 import { hashStepInput } from "./step-resume-metadata.js";
+import {
+  snapshotWorktreeForReadOnly,
+  enforceWorktreeReadOnly,
+  type WorktreeReadOnlySnapshot,
+} from "../runtime/workspace.js";
 
 export interface SchedulerContext {
   prompt: string;
@@ -63,6 +68,8 @@ export interface SchedulerContext {
   lastReviewFeedback?: string;
   promptVersionStore?: boolean;
   lastRetryFailure?: { reason: FailureReason; error?: string; provider?: string };
+  /** Next-round identity override from fallback/retry withAgent. */
+  agentOverride?: import("./multi-agent-types.js").AgentId;
   costTracker?: PipelineCostAccumulator;
   raceBudgetUSD?: number;
   raceEarlyTermination?: boolean;
@@ -89,6 +96,7 @@ export interface StepOutcome {
   /** Index into raceSession.candidates when awaitingJudge (for auto-pick). */
   raceWinnerIndex?: number;
   nextSteps?: NextStep[];
+  workspaceIntegrity?: "clean" | "violation";
 }
 
 /** Execute a single pipeline step (routing, retry upgrade, race, verdict). */
@@ -248,6 +256,16 @@ export async function executePipelineStep(
     signal: ctx.signal,
   };
 
+  let readOnlySnapshot: WorktreeReadOnlySnapshot | null = null;
+  if (stepKind === "review" && ctx.workDir) {
+    try {
+      readOnlySnapshot = await snapshotWorktreeForReadOnly(ctx.workDir);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logger.warn("scheduler", `review read-only snapshot failed for ${stepName}: ${message}`);
+    }
+  }
+
   const isAgentRace = providers.length > 1 && providers.some((provider) => isAgentMode(provider.mode));
 
   const raceBudgetUSD = resolveRaceBudgetUSD(
@@ -312,7 +330,28 @@ export async function executePipelineStep(
           mergeStrategy: "pick-winner" as const,
         };
 
-  const response = racePick.entry.resp;
+  const responseWinner = racePick.entry.resp;
+  let response = responseWinner;
+  let workspaceIntegrity: "clean" | "violation" | undefined;
+  if (readOnlySnapshot && ctx.workDir) {
+    try {
+      const guard = await enforceWorktreeReadOnly(ctx.workDir, readOnlySnapshot);
+      workspaceIntegrity = guard.mutated ? "violation" : "clean";
+      if (guard.mutated) {
+        logger.warn(
+          "scheduler",
+          `review mutated worktree for ${stepName}; reverted ${guard.files.join(", ") || "changes"}`,
+        );
+        if (isAgentResponse(response)) {
+          response = { ...response, filesModified: [], changes: "", diffStat: "" };
+        }
+      }
+    } catch (error) {
+      workspaceIntegrity = "violation";
+      const message = error instanceof Error ? error.message : String(error);
+      logger.warn("scheduler", `review read-only enforce failed for ${stepName}: ${message}`);
+    }
+  }
   const verdictParsed = verdictFromRaceEntry(racePick.entry);
   const finalProviderName =
     providers.length > 1
@@ -453,5 +492,6 @@ export async function executePipelineStep(
     raceSession,
     raceWinnerIndex,
     nextSteps: filterValidNextSteps(response.nextSteps),
+    workspaceIntegrity,
   };
 }

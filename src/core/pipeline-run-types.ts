@@ -5,6 +5,7 @@
 
 import type {
   ObservationClaim,
+  ObservationClaimTrust,
   ObservationCoverageGap,
   ResumeReusePlanReport,
   ScopePreflightReport,
@@ -107,6 +108,7 @@ export interface PipelineObservation {
 
 export type {
   ObservationClaim,
+  ObservationClaimTrust,
   ObservationCoverageGap,
   ResumeReusePlanReport,
   ScopePreflightReport,

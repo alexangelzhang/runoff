@@ -5,6 +5,11 @@
  * keeping control with the orchestrator (vs handoff which transfers control).
  *
  * Reference: OpenAI agent-as-tools pattern.
+ *
+ * @unwired — `pipeline-execution` builds this registry when
+ * `orchestration.useAgentTools` is true, but `pipeline-runner` never invokes
+ * it: steps do not call other agents as tools. See
+ * docs/architecture/orchestration-wiring.md.
  */
 
 import type { AgentConfigEntry } from "../core/config.js";

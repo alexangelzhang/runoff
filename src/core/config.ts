@@ -55,11 +55,20 @@ export type AgentConfigEntry = {
   provider: string;
   capabilities?: string[];
   maxRounds?: number;
+  /** Agent id to use as fallback when this step fails (must be a declared agent / pipeline step). */
+  fallback?: string;
 };
 
 /** Orchestration config (Wave 7.5). */
 export type OrchestrationConfig = {
   mode: "dag" | "llm-driven" | "workflow";
+  /**
+   * How ready steps are dispatched for each stage:
+   * - `direct` (default): the runner awaits step executors directly (`Promise.all`);
+   * - `event-driven`: publish `task_delegation` on the MessageBus, worker
+   *   subscriptions execute steps and reply with `result_report`.
+   */
+  dispatch?: "direct" | "event-driven";
   maxHandoffs?: number;
   conflictResolution?: "auto-merge" | "llm-merge" | "pick-winner";
   /** Phase 5.4: max USD spend for one parallel race step (falls back to runtime.costBudgetUSD). */

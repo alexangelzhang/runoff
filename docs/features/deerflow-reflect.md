@@ -33,9 +33,9 @@
 ## Flow
 
 1. Round 结束且未 `approved`、未超 `maxRounds`。
-2. 若 `stepFailed` → trigger `step_failure`，否则 `review_revision`。
+2. Trigger 由 `RoundControl` 显式传入：step 失败恢复为 `step_failure`，review 未通过为 `review_revision`。不要用 `stepFailed` 布尔反推。
 3. `LLMOrchestrator.reflectAndReplan()` → `applyExecutionPlanToAgentGraph` + `syncExecutionPlanFromAgentGraph`。
-4. 成功则清除 `stepFailed`，进入下一轮。
+4. 成功则进入下一轮（失败步保持 `failed`，由下一 round 再跑）。
 
 ## Code
 

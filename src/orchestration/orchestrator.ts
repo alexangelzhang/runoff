@@ -24,6 +24,11 @@ import {
 } from "./agent-graph.js";
 import { requestLlmExecutionPlan, type PlannerContext } from "./llm-planner.js";
 import {
+  isImplementCapableStep,
+  isReviewCapableStep,
+  resolveFallbackAgent,
+} from "./capability-routing.js";
+import {
   requestReflectExecutionPlan,
   resolveReflectProviderName,
   type ReflectTrigger,
@@ -65,6 +70,18 @@ export interface ExecutionPlan {
 
 // --- Next Action (after step completes) ---
 
+/**
+ * Next action after a step completes successfully.
+ *
+ * The DAG loop (`pipeline-runner`) honors:
+ * - `done`: ends the pipeline (approval gate; review verdict still has the last word);
+ * - `continue`: advisory next-round intent only (logged, no same-round jump);
+ * - `retry`: ends the current round and reruns `stepName` next round, with an
+ *   optional `withAgent` identity override (last round → pipeline `failed`);
+ * - `handoff`: recorded as a `handoff` event in the run's event log; the DAG
+ *   loop does not transfer control between agents;
+ * - `delegate`: logged as unsupported by the DAG loop (plan a step instead).
+ */
 export type NextAction =
   | { type: "continue"; nextSteps: string[] }
   | { type: "delegate"; agentId: AgentId; task: AgentTask }
@@ -72,8 +89,14 @@ export type NextAction =
   | { type: "retry"; stepName: string; withAgent: AgentId }
   | { type: "done"; success: boolean; reason?: string };
 
-// --- Recovery Action (after step fails) ---
-
+/**
+ * Recovery after a failed step. The DAG runner honors these as follows:
+ * - `retry`: keep the step `failed`, end this round, rerun next round (optional `withAgent` override).
+ * - `fallback`: next-round agent override; same-agent fallback is coerced to `retry`; unregistered agent aborts.
+ * - `skip`: record `skipped` (`running → skipped`) and continue later stages this round.
+ * - `abort`: fail the pipeline immediately and persist `reason`.
+ * Same-round re-execution is not supported. `attempt` is the per-step failure count, not the round index.
+ */
 export type RecoveryAction =
   | { type: "retry"; stepName: string; withAgent?: AgentId; maxRetries?: number }
   | { type: "skip"; stepName: string; reason: string }
@@ -86,6 +109,7 @@ export interface StepError {
   stepName: string;
   agentId: AgentId;
   error: Error;
+  /** 1-based failure count for this step (not the pipeline round). */
   attempt: number;
 }
 
@@ -119,21 +143,27 @@ export function createOrchestrator(config: PipelineConfig): Orchestrator {
   const mode = config.orchestration?.mode ?? "dag";
   const maxRetries = config.retry?.maxRounds ?? 1;
   if (mode === "llm-driven") return new LLMOrchestrator(config, maxRetries);
-  if (mode === "workflow") return new WorkflowOrchestrator(config.pipeline, maxRetries);
-  return new DAGOrchestrator(config.pipeline, maxRetries);
+  if (mode === "workflow") return new WorkflowOrchestrator(config.pipeline, maxRetries, config);
+  return new DAGOrchestrator(config.pipeline, maxRetries, config);
 }
 
 export class DAGOrchestrator implements Orchestrator {
   private readonly pipeline?: PipelineConfig["pipeline"];
+  private readonly config?: PipelineConfig;
   private maxRetries: number;
 
-  constructor(pipelineOrMaxRetries?: PipelineConfig["pipeline"] | number, maxRetries = 1) {
+  constructor(
+    pipelineOrMaxRetries?: PipelineConfig["pipeline"] | number,
+    maxRetries = 1,
+    config?: PipelineConfig,
+  ) {
     if (typeof pipelineOrMaxRetries === "number") {
       this.maxRetries = pipelineOrMaxRetries;
     } else {
       this.pipeline = pipelineOrMaxRetries;
       this.maxRetries = maxRetries;
     }
+    this.config = config;
   }
 
   async plan(context: OrchestrationContext): Promise<ExecutionPlan> {
@@ -162,16 +192,24 @@ export class DAGOrchestrator implements Orchestrator {
 
   async onStepFailed(context: OrchestrationContext, error: StepError): Promise<RecoveryAction> {
     if (error.attempt < this.maxRetries) {
+      const fallback = this.config ? resolveFallbackAgent(this.config, error.stepName) : undefined;
+      if (fallback && fallback !== agentId(error.stepName)) {
+        return { type: "fallback", stepName: error.stepName, fallbackAgent: fallback };
+      }
       return { type: "retry", stepName: error.stepName };
     }
     return { type: "abort", reason: `Step ${error.stepName} failed after ${error.attempt} attempts: ${error.error.message}` };
   }
 }
 
-/** Workflow mode: DAG staging + ADK-style Parallel/Sequential agents at runtime. */
+/**
+ * Workflow mode: DAG staging + ADK-style Parallel/Sequential agents at runtime
+ * (`useWorkflowAgents()` in `workflow-bridge.ts`). This class itself is a
+ * `DAGOrchestrator` subclass — plan/step callbacks are identical to DAG mode.
+ */
 export class WorkflowOrchestrator extends DAGOrchestrator {
-  constructor(pipeline: PipelineConfig["pipeline"], maxRetries = 1) {
-    super(pipeline, maxRetries);
+  constructor(pipeline: PipelineConfig["pipeline"], maxRetries = 1, config?: PipelineConfig) {
+    super(pipeline, maxRetries, config);
   }
 }
 
@@ -179,12 +217,12 @@ function reviewStepFromConfig(config: PipelineConfig): string {
   return config.retry?.reviewStep ?? "review";
 }
 
-function isReviewStep(stepName: string, reviewStep: string): boolean {
-  return stepName === reviewStep || /review|audit|verdict/i.test(stepName);
+function isReviewStep(config: PipelineConfig, stepName: string): boolean {
+  return isReviewCapableStep(config, stepName, reviewStepFromConfig(config));
 }
 
-function isImplementStep(stepName: string, reviewStep: string): boolean {
-  return stepName !== reviewStep && !/review|audit|verdict/i.test(stepName);
+function isImplementStep(config: PipelineConfig, stepName: string): boolean {
+  return isImplementCapableStep(config, stepName, reviewStepFromConfig(config));
 }
 
 /**
@@ -248,15 +286,14 @@ export class LLMOrchestrator implements Orchestrator {
     plan: ExecutionPlan,
     context: OrchestrationContext,
   ): ExecutionPlan {
-    const reviewStep = reviewStepFromConfig(this.config);
     const hasReviewFeedback = Object.values(context.sharedKnowledge).some((v) =>
       /revision|feedback|needs.?fix|reject/i.test(v),
     );
     if (!hasReviewFeedback) return plan;
 
     const flat = plan.steps.flatMap((s) => (Array.isArray(s) ? s : [s]));
-    const implement = flat.filter((s) => isImplementStep(s, reviewStep));
-    const review = flat.filter((s) => isReviewStep(s, reviewStep));
+    const implement = flat.filter((s) => isImplementStep(this.config, s));
+    const review = flat.filter((s) => isReviewStep(this.config, s));
     const other = flat.filter((s) => !implement.includes(s) && !review.includes(s));
     if (implement.length === 0 || review.length === 0) return plan;
 
@@ -264,19 +301,20 @@ export class LLMOrchestrator implements Orchestrator {
   }
 
   async onStepComplete(context: OrchestrationContext, result: AgentResult): Promise<NextAction> {
-    const reviewStep = reviewStepFromConfig(this.config);
     const text = isTextResponse(result.response)
       ? result.response.content || ""
       : result.response.summary || "";
     const verdict = parseVerdict(text);
 
     if (
-      isReviewStep(result.stepName, reviewStep) &&
+      isReviewStep(this.config, result.stepName) &&
       verdict.format === "structured" &&
       !verdict.approved
     ) {
-      const implementStep = context.steps.find((s) => isImplementStep(s, reviewStep));
+      const implementStep = context.steps.find((s) => isImplementStep(this.config, s));
       if (implementStep) {
+        // Advisory next-round intent only. The DAG runner does not re-execute
+        // implement in the same round; review NEEDS_REVISION ends the round.
         return { type: "continue", nextSteps: [implementStep] };
       }
     }
@@ -299,6 +337,11 @@ export class LLMOrchestrator implements Orchestrator {
         reason: `LLM orchestrator: ${error.stepName} failed (${describeRetryStrategy(reason)}): ${error.error.message}`,
       };
     }
+    const fallback = resolveFallbackAgent(this.config, error.stepName);
+    const currentAgent = context.assignments.get(error.stepName) ?? agentId(error.stepName);
+    if (fallback && fallback !== currentAgent) {
+      return { type: "fallback", stepName: error.stepName, fallbackAgent: fallback };
+    }
     return this.recoveryForReason(reason, error.stepName, context);
   }
 
@@ -310,7 +353,6 @@ export class LLMOrchestrator implements Orchestrator {
     const assignment = context.assignments.get(stepName) ?? agentId(stepName);
     switch (reason) {
       case "timeout":
-        return { type: "fallback", stepName, fallbackAgent: assignment };
       case "quality":
       case "provider_error":
       default:

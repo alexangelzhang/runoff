@@ -83,6 +83,8 @@ export interface StepCompleteContext {
   provider: string;
   model: string;
   usage: { promptTokens: number; completionTokens: number };
+  /** Resolved step status for this outcome (success | failed | skipped). */
+  status?: "queued" | "running" | "success" | "failed" | "skipped" | "cancelled";
 }
 
 export interface PipelineEndContext {
@@ -199,6 +201,12 @@ export class PipelineHooks {
     }
 
     try {
+      const status =
+        ctx.status === "skipped"
+          ? "skipped"
+          : ctx.status === "failed" || ctx.stepTrace.error
+            ? "failed"
+            : "success";
       this.emitter.stepFinished(
         PIPELINE_AGENT,
         ctx.stepName,
@@ -207,6 +215,11 @@ export class PipelineHooks {
         {
           spanId: ctx.stepTrace.spanId,
           parentSpanId: ctx.stepTrace.parentSpanId,
+        },
+        {
+          round: ctx.stepTrace.round,
+          status,
+          error: ctx.stepTrace.error,
         },
       );
     } catch {

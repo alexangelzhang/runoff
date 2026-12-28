@@ -77,7 +77,13 @@ New tools: add `src/tools/<name>.ts` and register in `src/index.ts`.
 | Goal                           | Files                                                                                                                                                         |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | New MCP tool                   | `src/tools/*.ts`, `src/index.ts`                                                                                                                              |
-| Pipeline orchestration         | `src/orchestration/pipeline-execution.ts`, `pipeline-runner.ts`, `orchestrator.ts`                                                                            |
+| Pipeline orchestration         | `src/orchestration/pipeline-execution.ts`, `pipeline-runner.ts`, `orchestrator.ts`, `round-control.ts`                                                                            |
+| Run state writes / step durability | `src/orchestration/run-state-store.ts` (`PipelineRunStateStore`), `pipeline-runner.ts` `onStepOutcome`                                                   |
+| Capability routing / fallback  | `src/orchestration/capability-routing.ts`, `src/orchestration/registry.ts` (`fromPipelineSteps`), `orchestrator.ts`                                           |
+| Structured contract verdict    | `src/orchestration/contract-verdict-mapping.ts` (`CONTRACT_PASS`/`FAIL`/`PARTIAL`, `evaluateContractCoverage`)                                                |
+| Wired vs reserved modules      | [docs/architecture/orchestration-wiring.md](docs/architecture/orchestration-wiring.md)                                                                        |
+| Event-driven dispatch          | `src/orchestration/event-driven-dispatch.ts`, `bus.ts` (`orchestration.dispatch: "event-driven"`)                                                              |
+| Loop control (stop/escalate)   | `src/orchestration/loop-control.ts` (`evaluateLoopControl`, `loopAction` + runner round boundary)                                                              |
 | AgentGraph (B7)                | `src/orchestration/agent-graph.ts`                                                                                                                            |
 | Step execution (B8)            | `src/orchestration/step-execution.ts`, `pipeline-step-agent.ts`, `step-runner.ts`                                                                             |
 | A2A federation sync (B5)       | `src/experimental/a2a/federation-sync.ts`                                                                                                                     |
@@ -109,6 +115,7 @@ New tools: add `src/tools/<name>.ts` and register in `src/index.ts`.
 7. **Guardrails:** When `runtime.governance.enabled`, extended guardrails default on (secrets, PII, injection, paths). Document new toggles in `docs/architecture/governance-config.md`.
 8. **Observation layer:** `StepResult.observation` and `PipelineResult.observation` are deterministic, schema-versioned work memory for the next host/model turn. Keep full audit material in `artifacts` / `traces`; do not replace them with summaries.
 9. **Harness evolution (extracted):** the harness-evolution control plane was split into the standalone, host-agnostic `agent-evolution` project; runoff no longer imports or depends on it. Its audit-artifact, acceptance, and non-mutation contracts (no automatic repo edits, promotion-export-only, clean proposal + observed diff + audit + held-in/held-out gate required) live in that project's own AGENTS.md. runoff-side artifacts that referenced it (`runoff_query_context` `resolve_route` mode, `pipeline harness …` CLI surface, `getHarnessEvolutionDir`) were removed.
+10. **Step recovery:** `RecoveryAction` from `onStepFailed` is executed by `pipeline-runner` via `RoundControl` (`src/orchestration/round-control.ts`). Failed outcomes must not call `onStepComplete` or be treated as completed. `retry`/`fallback` end the round; `skip` is `running → skipped`; unregistered `fallback` aborts. Same-round re-execution is not supported.
 
 ## Provider integration
 

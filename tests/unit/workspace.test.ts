@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { SessionWorkspace } from "../../src/runtime/workspace.ts";
+import { SessionWorkspace, enforceWorktreeReadOnly, snapshotWorktreeForReadOnly } from "../../src/runtime/workspace.ts";
 
 function git(args: string[], cwd: string): string {
   return execFileSync("git", args, { cwd, encoding: "utf-8" }).trim();
@@ -178,4 +178,31 @@ test("SessionWorkspace no-op applyToSource with empty patch", async () => {
     rmSync(repo, { recursive: true, force: true });
     rmSync(homeDir, { recursive: true, force: true });
   }
+});
+
+test("review read-only snapshot restores implement files and drops reviewer writes", async () => {
+  const repo = createTestRepo();
+  writeFileSync(join(repo, "file.txt"), "implement edit\n");
+  const snapshot = await snapshotWorktreeForReadOnly(repo);
+  assert.ok(snapshot);
+
+  writeFileSync(join(repo, "review-leak.txt"), "should not persist\n");
+  writeFileSync(join(repo, "file.txt"), "review overwrote implement\n");
+
+  const result = await enforceWorktreeReadOnly(repo, snapshot);
+  assert.equal(result.mutated, true);
+  assert.equal(result.restored, true);
+  assert.equal(existsSync(join(repo, "review-leak.txt")), false);
+  assert.equal(readFileSync(join(repo, "file.txt"), "utf-8"), "implement edit\n");
+  rmSync(repo, { recursive: true, force: true });
+});
+
+test("review read-only snapshot is a no-op when the tree did not change", async () => {
+  const repo = createTestRepo();
+  const snapshot = await snapshotWorktreeForReadOnly(repo);
+  assert.ok(snapshot);
+  const result = await enforceWorktreeReadOnly(repo, snapshot);
+  assert.equal(result.mutated, false);
+  assert.equal(result.restored, false);
+  rmSync(repo, { recursive: true, force: true });
 });

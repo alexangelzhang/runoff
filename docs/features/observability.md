@@ -78,7 +78,7 @@ Each completed pipeline step now stores a deterministic `StepResult.observation`
 | `coverageGaps`               | Names missing or incomplete coverage without hiding the raw result.                         |
 | `typedCoverageGaps`          | Classifies gaps as `process`, `evidence`, or `draft` so reflection is not one bucket.        |
 | `artifactRefs` / `stepRefs`  | Points back to complete step output without inlining all raw material.                      |
-| `claims`                     | Maps concise claims back to artifact refs, trace refs, or structured evidence fields.        |
+| `claims`                     | Maps concise claims back to artifact refs. Generator/planner claims are `trust: untrusted`; evaluator claims are `verified` only with inspection artifacts and a clean worktree. |
 | `contextContract`            | States which context inputs were expected, which were forbidden, and what evidence is required. |
 | `scopePreflight`             | Pipeline-level preflight report for workDir, dirty worktree, docs scope, verification, race, and approval assumptions. |
 | `resumeMetadata`             | Step-level resume contract: input hash, artifact completeness, provider result presence, workspace attachment, and rerun/skip hints. |
@@ -96,7 +96,7 @@ PRINCE's useful lesson for runoff is contract discipline, not a new hosted stack
 | -------- | --------------- | -------- |
 | Step Context Contract | `StepResult.contextContract` → `StepObservation.contextContract` | Optional metadata; old configs keep running. |
 | Reflection Taxonomy | `typedCoverageGaps.kind = process | evidence | draft` | Keeps existing string `coverageGaps` for compatibility. |
-| Claim-level Evidence | `claims[].evidenceRefs` | Uses artifact refs when available, otherwise structured evidence strings; MCP JSON and CLI run hints expose these refs for final summaries / PR comments. |
+| Claim-level Evidence | `claims[].evidenceRefs` + `claims[].trust` | Uses artifact refs when available; `trust` is the write gate so executor self-reports cannot be treated as completed task state. |
 | Stage-level Evaluation | `PipelineObservation.stageEvaluations` from `stage-evaluation.ts` | Metric hints only; `eval-report.stageEvaluationSummary` aggregates them and reports missing trace / missing hint counts. |
 
 When hosts or reviewers classify a claim gap, prefer this split (aligned with generic Agent Runtime checklists — see [harness-vs-loop.md §Agent Runtime checklist](../guides/harness-vs-loop.md#agent-runtime-checklist-borrow--skip)):
@@ -106,9 +106,9 @@ When hosts or reviewers classify a claim gap, prefer this split (aligned with ge
 | **insufficient** | Claim lacks supporting evidence refs | Re-gather context / mark uncertain — do not invent |
 | **contradiction** | Evidence explicitly conflicts with the claim | Rewrite, block, or escalate — do not soft-overwrite |
 
-Today this is **vocabulary for hosts and future gates**, not a required enum on `claims[]`. `typedCoverageGaps.kind = evidence` remains the shipped taxonomy bucket.
+`claims[].trust` is now a required write-gate field on claims emitted by `buildStepObservation` / `buildPipelineObservation`. Hosts should not treat `untrusted` claims as completed work. `typedCoverageGaps.kind = evidence` still carries the matching gap: executor claims stay untrusted until a read-only evaluator inspects the worktree.
 
-The first implementation intentionally reports gaps instead of enforcing them. Future gates can consume these fields when a profile wants stricter behavior.
+The first implementation reports the gate instead of failing the pipeline. Future profiles can consume `trust` to block promotion.
 
 ### PRINCE P2/P3/P4 runtime contracts
 

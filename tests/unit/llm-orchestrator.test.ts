@@ -109,7 +109,7 @@ test("LLMOrchestrator: onStepFailed retries on timeout before abort", async () =
     error: new Error("timed out"),
     attempt: 1,
   });
-  assert.equal(retry.type, "fallback");
+  assert.equal(retry.type, "retry");
 
   const abort = await orch.onStepFailed(ctx, {
     stepName: "implement",

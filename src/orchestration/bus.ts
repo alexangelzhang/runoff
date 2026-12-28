@@ -3,6 +3,11 @@
  *
  * Interface + in-memory implementation for inter-agent messaging.
  * Production deployments should swap InMemoryMessageBus for a durable adapter.
+ *
+ * @unwired — no call sites in the pipeline runtime. Reserved for a future
+ * event-driven / multi-worker scheduler; the DAG loop orchestrates steps
+ * through `runPipelineDAGLoop` and does not deliver bus messages. See
+ * docs/architecture/orchestration-wiring.md.
  */
 
 import type { AgentId } from "./multi-agent-types.js";

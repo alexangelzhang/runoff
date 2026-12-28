@@ -33,7 +33,7 @@ src/
   pipeline/                # hooks, CLI trace/observability, real-provider smoke runner
   providers/               # LLM / CLI / mock providers
   tools/                   # MCP tool handlers (thin); re-export PipelineParams from core
-  orchestration/           # DAG, agents, governance, durable CP, agent-graph
+  orchestration/           # DAG, agents, governance, durable CP, agent-graph, run-state-store, capability-routing, event-driven-dispatch, loop-control
   experimental/a2a/      # A2A federation (experimental)
   dream/ / dreamify/       # Offline workers
   prompts/                 # Static prompt templates

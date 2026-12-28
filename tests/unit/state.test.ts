@@ -150,6 +150,10 @@ test("assertStepTransition allows running to success", () => {
   assert.doesNotThrow(() => assertStepTransition("running", "success"));
 });
 
+test("assertStepTransition allows running to skipped", () => {
+  assert.doesNotThrow(() => assertStepTransition("running", "skipped"));
+});
+
 test("assertStepTransition allows running to failed", () => {
   assert.doesNotThrow(() => assertStepTransition("running", "failed"));
 });

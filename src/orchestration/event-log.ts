@@ -11,10 +11,14 @@ import { enrichEventLogEntry } from "./event-log-span.js";
 
 // --- Log Entry ---
 
+/** Schema version stamped onto every event log entry (v1 = span fields + step outcome fields). */
+export const EVENT_LOG_SCHEMA_VERSION = 1;
+
 export interface EventLogEntry {
   /** Monotonically increasing sequence number. */
   seq: number;
-  /** Timestamp of the event. */
+  /** Entry schema version (missing on entries written before v1). */
+  schemaVersion?: number;
   timestamp: number;
   /** Run id this event belongs to. */
   runId: string;

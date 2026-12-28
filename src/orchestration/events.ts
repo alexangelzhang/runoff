@@ -35,6 +35,11 @@ export class OrchestrationEventEmitter {
     return seq;
   }
 
+  /** Append an arbitrary orchestration event (used by dispatch / loop-control layers). */
+  emitEvent(event: OrchestrationEvent): number {
+    return this.emit(event);
+  }
+
   // --- Typed emit methods ---
 
   agentRegistered(agentId: AgentId, role: AgentRole): number {
@@ -65,6 +70,7 @@ export class OrchestrationEventEmitter {
     ok: boolean,
     durationMs?: number,
     span?: { spanId?: string; parentSpanId?: string },
+    details?: { round?: number; status?: "success" | "failed" | "skipped"; error?: string },
   ): number {
     return this.emit({
       type: "step_finished",
@@ -72,6 +78,9 @@ export class OrchestrationEventEmitter {
       stepId,
       ok,
       durationMs,
+      round: details?.round,
+      status: details?.status,
+      error: details?.error,
       spanId: span?.spanId,
       parentSpanId: span?.parentSpanId,
     });
@@ -143,5 +152,38 @@ export class OrchestrationEventEmitter {
       respondedBy,
       reason,
     });
+  }
+
+  taskDispatched(agentId: AgentId, stepId: string, round: number, taskId: string): number {
+    return this.emit({ type: "task_dispatched", taskId, agentId, stepId, round });
+  }
+
+  taskCompleted(
+    agentId: AgentId,
+    stepId: string,
+    taskId: string,
+    ok: boolean,
+    details?: { status?: "success" | "failed" | "skipped"; durationMs?: number; error?: string },
+  ): number {
+    return this.emit({
+      type: "task_completed",
+      taskId,
+      agentId,
+      stepId,
+      ok,
+      status: details?.status,
+      durationMs: details?.durationMs,
+      error: details?.error,
+    });
+  }
+
+  loopControl(
+    agentId: AgentId,
+    action: "continue" | "stop_loop" | "escalate_human",
+    rule: string,
+    reason: string,
+    round?: number,
+  ): number {
+    return this.emit({ type: "loop_control", agentId, action, rule, reason, round });
   }
 }

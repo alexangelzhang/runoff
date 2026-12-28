@@ -206,3 +206,27 @@ test("normalizeAgentConfig handles race mode (picks first provider)", () => {
   const result = normalizeAgentConfig(config);
   assert.equal(result.agents["step"].provider, "a");
 });
+
+test("validateConfig accepts orchestration.dispatch direct and event-driven", () => {
+  for (const dispatch of ["direct", "event-driven"] as const) {
+    assert.ok(
+      validateConfig({
+        providers: { mock: { type: "mock" } },
+        pipeline: { generate: ["mock"] },
+        orchestration: { mode: "dag", dispatch },
+      }),
+    );
+  }
+});
+
+test("validateConfig rejects unknown orchestration.dispatch", () => {
+  assert.throws(
+    () =>
+      validateConfig({
+        providers: { mock: { type: "mock" } },
+        pipeline: { generate: ["mock"] },
+        orchestration: { mode: "dag", dispatch: "wat" },
+      }),
+    /orchestration\.dispatch must be "direct" or "event-driven"/,
+  );
+});
