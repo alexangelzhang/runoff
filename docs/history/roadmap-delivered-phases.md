@@ -316,8 +316,8 @@ Phase 0 (DONE)
 
 ## Industry Benchmarks
 
-**完整双层对标（战略概念 + 战术代码路径 @ pinned SHA）：** [docs/reference/industry-benchmark.md](docs/reference/industry-benchmark.md)  
-**版本钉扎：** [docs/reference/benchmark-pins.json](docs/reference/benchmark-pins.json) — 刷新：`./scripts/refresh-benchmark-pins.sh`
+**完整双层对标（战略概念 + 战术代码路径 @ pinned SHA）：** [docs/reference/industry-benchmark.md](../reference/industry-benchmark.md)
+**版本钉扎：** [docs/reference/benchmark-pins.json](../reference/benchmark-pins.json) — 刷新：`./scripts/shell/refresh-benchmark-pins.sh`
 
 
 | 层级  | 文档章节                    | 用途                                          |
@@ -357,7 +357,7 @@ Phase 0 (DONE)
 
 ### 对标结论（2026-05）
 
-能力勾选完整度约 **95%+**（战略）。战术对齐度以 [industry-benchmark.md](docs/reference/industry-benchmark.md) 为准。Backlog **B2–B8** 均已落地。
+能力勾选完整度约 **95%+**（战略）。战术对齐度以 [industry-benchmark.md](../reference/industry-benchmark.md) 为准。Backlog **B2–B8** 均已落地。
 
 ---
 

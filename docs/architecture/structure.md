@@ -34,6 +34,7 @@ src/
   providers/               # LLM / CLI / mock providers
   tools/                   # MCP tool handlers (thin); re-export PipelineParams from core
   orchestration/           # DAG, agents, governance, durable CP, agent-graph, run-state-store, capability-routing, event-driven-dispatch, loop-control
+  verification/            # Verifier abstraction (`run-verifiers.ts`, `builtin/*`), `acceptance.ts`, `criteria-snapshot.ts`, `evidence-bundle.ts`, `stamp.ts`, `rollback.ts`, `reevaluate.ts`, `feedback.ts`, `harness-snapshot.ts`, `candidate-contrast.ts`, `candidate-selection.ts`
   experimental/a2a/      # A2A federation (experimental)
   dream/ / dreamify/       # Offline workers
   prompts/                 # Static prompt templates

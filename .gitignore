@@ -25,3 +25,4 @@ reasonix.toml
 # Local dev notes and session scratch (never commit)
 data/sessions/*
 !data/sessions/.gitkeep
+docs/blog-draft.md

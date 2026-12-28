@@ -9,7 +9,7 @@
 | ------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Phase 0–8 + Backlog B2–B8 | **Delivered** (Gate 1/2/3 passed)                                                                            |
 | CI                        | `npm run ci:gates` — ipc-sync + gate2 + gate3 + full test suite                                              |
-| Tests                     | 1003 pass / 0 fail (`npm run ci:gates`, 2026-12-28)                                                          |
+| Tests                     | 1129 pass / 0 fail (`npm run ci:gates`, 2026-12-28)                                                          |
 | Open engineering          | **[issues/OPEN-BACKLOG.md](issues/OPEN-BACKLOG.md)** — Codex vendor ENOENT on smoke runners (precheck in place) |
 | Unscheduled product/tech  | **Future** table below (not committed dates)                                                                |
 

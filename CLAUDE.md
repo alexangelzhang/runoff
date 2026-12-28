@@ -23,12 +23,12 @@
 src/index.ts           — MCP server entry point, tool registration (~57 lines)
 src/tools/run-step.ts  — llm_run_step tool (single step execution)
 src/tools/run-pipeline.ts — llm_run_pipeline tool registration (thin; logic in pipeline-mcp-run.ts)
-src/tools/race.ts      — llm_race_apply / llm_race_abort tools (race session finalization)
+src/tools/race.ts      — runoff_candidate_select / runoff_candidate_abort tools (deprecated alias: runoff_race_apply / runoff_race_abort)
 src/tools/show-config.ts — llm_show_config tool
 src/tools/query-traces.ts — llm_query_traces tool
-src/tools/helpers.ts   — Serialization helpers, race session registry (PipelineParams in core/pipeline-run-types.ts)
+src/tools/helpers.ts   — Serialization helpers (PipelineParams in core/pipeline-run-types.ts)
 src/core/              — config, ipc, state, paths, candidate, verdict, logger
-src/runtime/           — workspace, pipeline-workdir, race-registry, race-execution
+src/runtime/           — workspace, pipeline-workdir, candidate-registry, candidate-finalize, candidates-execution, pick-history
 src/routing/           — router, cache, pricing, retry, circuit breaker
 src/observability/     — trace, experiment-log, prompt-version, trace-exporter
 src/memory/            — pipeline-memory, dream-state, memory-backend-status
@@ -67,7 +67,7 @@ scripts/ts/ci/check-ipc-sync.ts — CI helper: TS/Python IPC constants must matc
 | 加新 MCP tool | `src/tools/` 新建 .ts → `src/index.ts` 注册 |
 | 改 MCP pipeline 会话 | `src/orchestration/pipeline-mcp-run.ts`；工具注册 `src/tools/run-pipeline.ts` |
 | 改单步执行 | `src/tools/run-step.ts`；核心逻辑 `src/orchestration/step-execution.ts` |
-| 改 race mode | `src/tools/race.ts` → `src/tools/helpers.ts`（race session registry） |
+| 改 candidate 并行（candidate-parallel） | `src/tools/race.ts` → `src/runtime/candidate-registry.ts` / `candidate-finalize.ts` |
 | 改 provider 路由 / 复杂度评分 | `src/routing/router.ts` |
 | 改 IPC 协议 | `src/core/ipc.ts`（TS 侧）→ `scripts/python/task_runner.py`（Python 侧）→ 跑 `npm run check-ipc-sync` |
 | 改 workspace 隔离 | `src/runtime/workspace.ts`（TS 委托）→ `scripts/python/workspace_manager.py`（Python 实现） |

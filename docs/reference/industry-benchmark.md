@@ -1,7 +1,7 @@
 # Industry Benchmark — 战略 + 战术双层对标
 
-> **审计日期：** 2026-05-26  
-> **版本钉扎：** [`benchmark-pins.json`](reference/benchmark-pins.json)（可用 `./scripts/refresh-benchmark-pins.sh` 刷新）  
+> **审计日期：** 2026-05-26
+> **版本钉扎：** [`benchmark-pins.json`](reference/benchmark-pins.json)（可用 `./scripts/shell/refresh-benchmark-pins.sh` 刷新）
 > **关联：** [ROADMAP.md](../ROADMAP.md)（executive summary）、[execution-layers.md](../architecture/execution-layers.md)
 
 本文档把业界对标拆成两层，避免「只谈概念」或「只扫目录」各说各话：
@@ -39,7 +39,7 @@ ROADMAP 旧版 Industry Benchmarks 多为 **E1 + 归纳**；本节战术表升�
 
 **AutoGen（战略备注）：** 对话式 multi-agent 见长；与 runoff **repo-native DAG + worktree/race** 场景正交。用户向对比见 [`differentiation.md`](reference/differentiation.md)。
 
-刷新：`npm run refresh-benchmark-pins`（或 `./scripts/refresh-benchmark-pins.sh`）→ 更新 `benchmark-pins.json` → 复核下文战术表链接中的 SHA。
+刷新：`npm run refresh-benchmark-pins`（或 `./scripts/shell/refresh-benchmark-pins.sh`）→ 更新 `benchmark-pins.json` → 复核下文战术表链接中的 SHA。
 
 **CI：** `npm run check-benchmark-pins`（`ci:gates` 默认 warn；`--strict` 在 `auditedAt` 超过 90 天时失败）。
 
@@ -105,7 +105,7 @@ ROADMAP 旧版 Industry Benchmarks 多为 **E1 + 归纳**；本节战术表升�
 | DAG 循环 + governance 钩子 | `src/orchestration/pipeline-runner.ts` |
 | Orchestrator 实现 | `src/orchestration/orchestrator.ts` |
 | Plan → stages | `src/orchestration/plan-scheduler.ts` |
-| 单步 / race | `src/runtime/scheduler.ts`, `src/runtime/race-execution.ts` |
+| 单步 / candidate 并行 | `src/orchestration/step-execution.ts`, `src/runtime/candidates-execution.ts` |
 | Agent 模型 | `src/orchestration/agent.ts`, `registry.ts`, `agent-state.ts` |
 | SharedContext | `src/orchestration/shared-context.ts`, `context-integration.ts` |
 | Policy / Guardrails / Approval | `policy.ts`, `guardrails.ts`, `execution-governance.ts` |
@@ -196,7 +196,7 @@ ROADMAP 旧版 Industry Benchmarks 多为 **E1 + 归纳**；本节战术表升�
 
 ## 4. 维护流程
 
-1. **季度或 Major 发布前：** 运行 `./scripts/refresh-benchmark-pins.sh`。
+1. **季度或 Major 发布前：** 运行 `./scripts/shell/refresh-benchmark-pins.sh`。
 2. **抽样复核：** 每个框架选 2 个 concern（编排入口 + 状态/检查点）打开 GitHub 链接，确认路径未漂移。
 3. **更新矩阵：** 修改本节战术表「路径」列与 [ROADMAP.md](../ROADMAP.md) Industry Benchmarks 的「态势」列。
 4. **可选 E3：** 在 `tests/e2e/gate3-orchestrator.e2e.test.ts` 旁增加「能力探针」清单（不替代 E2）。

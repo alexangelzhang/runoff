@@ -12,7 +12,7 @@ Instructions for AI coding agents (Cursor, Claude Code, Codex, etc.) working in 
 
 ## Before you change code
 
-1. Read [ROADMAP.md](ROADMAP.md) — Phase 0–8 + Backlog B2–B8 done. **Current Runtime**: Config → `agent-graph.ts` → Orchestrator → `AgentStepRunner` → `PipelineStepAgent` → `step-execution.ts`. Industry alignment: [docs/reference/industry-benchmark.md](docs/reference/industry-benchmark.md); refresh pins: `./scripts/refresh-benchmark-pins.sh`.
+1. Read [ROADMAP.md](ROADMAP.md) — Phase 0–8 + Backlog B2–B8 done. **Current Runtime**: Config → `agent-graph.ts` → Orchestrator → `AgentStepRunner` → `PipelineStepAgent` → `step-execution.ts`. Industry alignment: [docs/reference/industry-benchmark.md](docs/reference/industry-benchmark.md); refresh pins: `scripts/shell/refresh-benchmark-pins.sh`.
 2. Prefer **surgical edits**; do not rewrite large files wholesale.
 3. For files **> 200 lines**, use Grep to locate symbols, then Read with `offset`/`limit` (do not load entire `src/tools/run-pipeline.ts` unless necessary).
 4. Scope searches: `path: "src"` or `path: "tests"`, not repo root (avoids `node_modules`).
@@ -88,7 +88,8 @@ New tools: add `src/tools/<name>.ts` and register in `src/index.ts`.
 | Step execution (B8)            | `src/orchestration/step-execution.ts`, `pipeline-step-agent.ts`, `step-runner.ts`                                                                             |
 | A2A federation sync (B5)       | `src/experimental/a2a/federation-sync.ts`                                                                                                                     |
 | Orchestrator plan waves        | `src/orchestration/plan-scheduler.ts`                                                                                                                         |
-| Single-step / race execution   | `src/orchestration/step-execution.ts`, `src/runtime/race-execution.ts`                                                                                        |
+| Single-step / candidate execution | `src/orchestration/step-execution.ts`, `src/runtime/candidates-execution.ts`                                                                                 |
+| Verification (verifiers / acceptance / evidence) | `src/verification/*` (`run-verifiers.ts`, `acceptance.ts`, `criteria-snapshot.ts`, `evidence-bundle.ts`, `stamp.ts`, `feedback.ts`, `harness-snapshot.ts`, `candidate-contrast.ts`, `candidate-selection.ts`) |
 | Provider routing / retry pick  | `src/routing/router.ts`, `src/routing/retry-strategy.ts`                                                                                                      |
 | IPC schema                     | `src/core/ipc.ts` + `scripts/python/task_runner.py` → `npm run check-ipc-sync`                                                                                |
 | Workspace / worktree           | `src/runtime/workspace.ts`, `scripts/python/workspace_manager.py`                                                                                             |
@@ -110,7 +111,7 @@ New tools: add `src/tools/<name>.ts` and register in `src/index.ts`.
 2. **No mock provider removal** — tests depend on `type: "mock"`.
 3. **`run-pipeline.ts` size** — Do not add >50 lines of new feature logic inline; extract to `src/orchestration/` or `src/tools/` helpers.
 4. **Workspace isolation** — Physical git ops only in `workspace_manager.py`; TS calls workspace APIs, does not reimplement locks.
-5. **`typescript` is a runtime dependency** — `src/ast_utils.ts` uses the compiler API for `isSyntaxValid`; keep it in `dependencies`, not only devDependencies.
+5. **`typescript` is a runtime dependency** — `src/infra/ast_utils.ts` uses the compiler API for `isSyntaxValid`; keep it in `dependencies`, not only devDependencies.
 6. **Governance order:** Policy → Guardrails → Approval in `ExecutionGovernance.beforeStep` / `afterStep`. Race `awaiting_judge` must be handled **before** `orchestrator.onStepComplete` in `pipeline-runner.ts` (see smoke tests).
 7. **Guardrails:** When `runtime.governance.enabled`, extended guardrails default on (secrets, PII, injection, paths). Document new toggles in `docs/architecture/governance-config.md`.
 8. **Observation layer:** `StepResult.observation` and `PipelineResult.observation` are deterministic, schema-versioned work memory for the next host/model turn. Keep full audit material in `artifacts` / `traces`; do not replace them with summaries.
@@ -126,7 +127,7 @@ New tools: add `src/tools/<name>.ts` and register in `src/index.ts`.
 
 For CLI-backed agents, use `src/providers/cli.ts` and extend Python runner only when IPC fields change.
 
-Reference subagent spec: [.claude/agents/provider-integrator.md](.claude/agents/provider-integrator.md).
+Reference subagent spec (local-only, gitignored): `.claude/agents/provider-integrator.md`.
 
 ## Orchestration modes (`orchestration.mode`)
 

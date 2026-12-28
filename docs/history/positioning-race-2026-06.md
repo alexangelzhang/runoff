@@ -157,6 +157,6 @@ Every memory entry in runoff traces back to a specific pipeline run (`evidenceTr
 
 ## Related docs
 
-- [`differentiation.md`](differentiation.md) — competitive comparison tables (updated 2026-06)
+- [`differentiation.md`](../reference/differentiation.md) — competitive comparison tables (updated 2026-06)
 - [`race-showcase.md`](race-showcase.md) — race mode worked examples
-- [`OPEN_SOURCE.md`](OPEN_SOURCE.md) — release checklist
+- [`OPEN_SOURCE.md`](../reference/OPEN_SOURCE.md) — release checklist

@@ -25,18 +25,21 @@
 - [mfs-context-layer.md](guides/mfs-context-layer.md) — optional MFS context plane before runoff ticks
 - `npm run runoff:cost` — loop token/USD projection from traces or pattern defaults
 - [coding-agent-backends.md](guides/coding-agent-backends.md)
+- [provider-plugin.md](guides/provider-plugin.md) — custom provider plugin contract
 - [testing.md](guides/testing.md)
 
 ### Architecture
 
 - [structure.md](architecture/structure.md) — `src/` layout
 - [execution-layers.md](architecture/execution-layers.md) — TS / Python / IPC ownership
-- [orchestration-wiring.md](architecture/orchestration-wiring.md) — wired vs reserved orchestration modules (state store, loop control, event-driven dispatch)
+- [orchestration-wiring.md](architecture/orchestration-wiring.md) — wired vs reserved orchestration modules (state store, loop control, event-driven dispatch, verification)
 - [trace-lifecycle.md](architecture/trace-lifecycle.md)
 - [governance-config.md](architecture/governance-config.md)
 - [pipeline-hooks-runtime.md](architecture/pipeline-hooks-runtime.md)
 - [memory-layers.md](architecture/memory-layers.md) — session vs persistent vs Dream
 - [security-model.md](architecture/security-model.md)
+- [harness-evolution-analysis.md](architecture/harness-evolution-analysis.md) — historical: harness-evolution analysis (extracted to `agent-evolution`)
+- [harness-evolution-extraction.md](architecture/harness-evolution-extraction.md) — historical: extraction plan (delivered)
 
 ### Features
 
@@ -66,6 +69,8 @@
 - [benchmarks.md](reference/benchmarks.md) — why there's no SWE-bench number, and what is measurable
 - [industry-benchmark.md](reference/industry-benchmark.md) · [benchmark-pins.json](reference/benchmark-pins.json)
 - [supported-backends.md](reference/supported-backends.md)
+- [benchmarks-data.md](reference/benchmarks-data.md) — benchmark numbers and measurement notes
+- [hermes-ase-comparison.md](reference/hermes-ase-comparison.md) — comparison with Hermes / ASE self-evolution
 - [migration/candidate-tools.md](migration/candidate-tools.md) — race → candidate naming migration (MCP tools, config fields, checkpoint v4→v5)
 - [harness-alignment.md](reference/harness-alignment.md) — harness 8-component alignment, verifier attribution (D5), evaluation isolation (D6), H1–H4 behaviour cheatsheet
 
@@ -75,10 +80,12 @@
 - [design/rebuild-plan-verifiable-orchestration.md](design/rebuild-plan-verifiable-orchestration.md) — phased rebuild plan R0–R7 (Verifier, EvidenceBundle, Acceptance, Rollback, Re-evaluate, naming migration, qsp-runner)
 - [design/tech-design-verifiable-orchestration.md](design/tech-design-verifiable-orchestration.md) — detailed technical design for R0–R7 (reviewed via ce-doc-review)
 - [research/verifiability-rsi-market-2026-12.md](research/verifiability-rsi-market-2026-12.md) — market basis for the reposition
+- [design/harness-feedback-plan.md](design/harness-feedback-plan.md) — H1–H4 plan (verifier feedback, harness snapshot, candidate contrast, bandit selection) + D5–D7
+- [design/harness-feedback-tech-design.md](design/harness-feedback-tech-design.md) — H1–H4 technical design (reviewed, §8 revision log)
 - [design/pipeline-hooks-design.md](design/pipeline-hooks-design.md)
 - [design/prince-context-harness-lessons.md](design/prince-context-harness-lessons.md)
 - [history/roadmap-delivered-phases.md](history/roadmap-delivered-phases.md) — Phase 0–8 detail (archived)
-- [history/](history/) — archived race-era docs (race-mode, race-showcase, race-differentiation-matrix, focus-plan, positioning-race-2026-06)
+- [history/race-mode.md](history/race-mode.md) · [history/race-showcase.md](history/race-showcase.md) · [history/race-differentiation-matrix.md](history/race-differentiation-matrix.md) · [history/focus-plan-race-2026-08.md](history/focus-plan-race-2026-08.md) · [history/positioning-race-2026-06.md](history/positioning-race-2026-06.md) — archived race-era docs
 
 ### Repo root
 

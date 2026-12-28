@@ -10,8 +10,8 @@ What can be measured:
 
 **Pipeline mechanics:**
 - Does the DAG execute steps in dependency order? → `tests/unit/pipeline-runner.test.ts` (~50 cases)
-- Does race mode abort losers after the first winner? → `tests/unit/race-execution.test.ts`
-- Does git apply succeed after a race? → `tests/e2e/gate3-orchestrator.e2e.test.ts`
+- Does candidate-parallel abort losers after the first winner? → `tests/unit/candidates-execution.test.ts`
+- Does git apply succeed after a candidate apply? → `tests/e2e/gate3-orchestrator.e2e.test.ts`
 - Does checkpoint + resume preserve state across restarts? → state tests
 
 **Real provider smoke:**

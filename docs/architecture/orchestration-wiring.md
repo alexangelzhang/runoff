@@ -24,6 +24,8 @@ active in a pipeline run.
 | Loop control | `loop-control.ts` | deterministic rule engine (`human-gate` / `terminal-status` / `approved` / `no-progress` / `default-continue`) + `computeLoopFingerprint`; shared by `observation.ts` (`loopAction`) and the runner (round-boundary stop/escalate); `loop_control` events go to the EventLog |
 | Checkpoint / resume | `core/state.ts`, `pipeline-mcp-resume.ts`, `pipeline-runner-helpers.ts` | schema v4 + `assertResumeCompatible`, resume reuse planner (skip/rerun/downstream) |
 | Governance | `execution-governance.ts` | Policy → Guardrails → Approval before/after each step |
+| Verification (R0–R6) | `src/verification/*`, `pipeline-execution.ts` (`applyConfiguredVerifiersAndAcceptance`), `pipeline-runner.ts` (step-scoped verifiers), `pipeline-mcp-run.ts` (criteria snapshot / evidence bundle / stamp / commit gate / rollback / contrast) | run-level + step-scoped verifiers (`command` / `syntax` / `contract-assertion` / `guardrail-scan` / `review-verdict` / rubric), `evaluateAcceptance` authority grading, `CriteriaSnapshot`, `EvidenceBundle` (+ `harnessSnapshot`), verification stamp + commit gate, rollback record; `runoff evidence` / `runoff rollback` / `runoff reevaluate` CLI |
+| Harness feedback (H1–H4) | `verification/feedback.ts`, `pipeline-runner.ts` (`selectVerificationFeedbackForStep`), `verification/harness-snapshot.ts`, `verification/candidate-contrast.ts`, `verification/candidate-selection.ts` | verifier failure feedback into next-round prompt (round-gated, redacted), `harnessVersion`, `candidateContrast`, bandit candidate selection (`runtime.candidateSelection: "bandit"` + `candidateFinalize: "auto-pick"`) |
 
 ## Unwired — contracts / reserved
 
