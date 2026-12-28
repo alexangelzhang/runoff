@@ -1,6 +1,6 @@
 # 技术方案：可验证编排（R0–R7 详细设计）
 
-> 状态：**draft v2（已过 ce-doc-review：coherence / feasibility / scope-guardian / adversarial + codex 交叉审）** · 2026-12-28 · 基线 `main @ 04de26b`
+> 状态：**draft v2.1（已过 ce-doc-review：coherence / feasibility / scope-guardian / adversarial + codex 交叉审；residual / deferred 建议已采纳）** · 2026-12-28 · 基线 `main @ 04de26b`
 > 上游：[`rebuild-plan-verifiable-orchestration.md`](rebuild-plan-verifiable-orchestration.md) ·
 > [`reposition-verifiable-orchestration.md`](reposition-verifiable-orchestration.md) ·
 > [`../research/verifiability-rsi-market-2026-12.md`](../research/verifiability-rsi-market-2026-12.md)
@@ -152,6 +152,8 @@ export interface CompletionConfig {
   verifiers?: VerifierConfigEntry[];
   /** 全局 rubric markdown（R3 使用）。 */
   rubric?: string;
+  /** R3：无 must-have 项的 rubric grader 加权分阈值，默认 0.8。 */
+  rubricThreshold?: number;
   /** R3：生成物不得触碰的路径（prefix/glob），违反 → hard fail。 */
   protectedPaths?: string[];
 }
@@ -174,7 +176,7 @@ export interface PipelineConfig {
 | `syntax` | deterministic | 对 `change.files` 中 `.ts/.tsx/.js/.jsx` 逐文件读源码 → `isSyntaxValid(code, file)`（`src/infra/ast_utils.ts`，需按扩展名选 `ScriptKind`：`.tsx`→TSX、`.jsx`→JSX、`.js`→JS，其余 TS）；无匹配文件 → `skip`；任一失败 → `fail` | `file://<abs path>` |
 | `contract-assertion` | deterministic | `evaluateContractCoverage(contract.latestAssertionCoverage)`：`complete` → `pass`；`failing/partial` 非空 → `fail`；无 coverage / unknown 非空 → `inconclusive` | `contract.latestAssertionCoverage`（与 `contract-verdict-mapping.ts` 的 `stepResults.<step>.observation.contractAssertionCoverage` 同源） |
 | `guardrail-scan` | deterministic | 对 `change.diff` + step observation 文本跑 `scanForSecrets / scanForPii / scanForPromptInjection / scanForForbiddenPaths`（`guardrail-scan.ts`）；任一命中 → `fail` | `change.diff`、命中 label |
-| `review-verdict` | llm | 对 review 步文本跑 `parseVerdict`（`src/core/verdict.ts`）：structured+approved → `pass`；structured+needs_revision → `fail`；`format==="unstructured"` 或空 → `inconclusive`（detail 带 `verdict-unparseable`）；不发起新的模型调用 | `stepResults.<review>.artifacts[verdict]` |
+| `review-verdict` | llm | 对 review 步文本跑 `parseVerdict`（`src/core/verdict.ts`）：structured+approved → `pass`；structured+needs_revision → `fail`；`format==="unstructured"` 且 raw 含 `NEEDS_REVISION` → `fail`；其余 unstructured / 空 → `skip`（detail `verdict-unparseable`，不计入 acceptance）；不发起新的模型调用；observation/trace 记 `verdictFormat` 计数 | `stepResults.<review>.artifacts[verdict]` |
 
 `command` 实现细节：`spawn("bash", ["-lc", command], { cwd: workDir })`；`timeoutMs` 到点
 `SIGKILL` 进程组（与现有 `task_runner` 的取消语义对齐，POSIX `kill(-pid)`）；stdout/stderr 只
@@ -201,6 +203,9 @@ export interface PipelineConfig {
 5. **R0 / R2 交付切分**：R0 一并交付 §5.1 的 `AcceptanceDecision` 类型与最小判定（hard `fail` →
    `outcome: "reject"` → `finalStatus: "failed"`）；`needs_human` / `inconclusive` / `human` 授权路径与
    authority 分级在 R2 接入。
+6. **边界**：run 级 acceptance 只在 `runPipelineExecution` 路径产生；`runPipelineDAGLoop` 标 `@internal`
+   （JSDoc）并在 `docs/architecture/orchestration-wiring.md` 注明，加单测锁定「直接调 loop 不产生
+   acceptance / stamp」。不把 acceptance 下沉到 loop（直接调 loop 没有 workspace/patch 上下文）。
 
 新增可选字段（`src/core/state.ts`）：
 
@@ -217,7 +222,8 @@ MutablePipelineRunState.acceptance?: AcceptanceDecision;      // R0 最小字段
 - `tests/unit/verifiers-syntax.test.ts`：合法 TS → pass；非法 TS → fail；合法 `.tsx` / `.jsx` → pass
   （验证按扩展名选 `ScriptKind`）；无匹配文件 → skip。
 - `tests/unit/verifiers-contract-assertion.test.ts`：complete → pass；failCount>0 → fail；无 coverage → inconclusive。
-- `tests/unit/verifiers-review-verdict.test.ts`：APPROVED → pass；NEEDS_REVISION → fail；unstructured → inconclusive。
+- `tests/unit/verifiers-review-verdict.test.ts`：APPROVED → pass；NEEDS_REVISION → fail；
+  unstructured 且含 `NEEDS_REVISION` → fail；其余 unstructured → skip（detail `verdict-unparseable`）；空输出 → skip。
 - `tests/unit/completion-config.test.ts`：合法配置通过；缺 `command` / 重复 id / 非法 type 抛错；
   `review-verdict` 配 `required: true` 抛错；id 为 `protected-paths` 抛错。
 - `tests/unit/pipeline-verifiers.test.ts`：`runPipelineExecution` + mock + `completion.verifiers`
@@ -249,7 +255,7 @@ export interface EvidenceBundle {
   traceId: string;
   createdAt: string;
   criteriaSnapshot: CriteriaSnapshot;
-  change: { baseRef?: string; filesModified: string[]; diffStat?: string; patchRef?: string };
+  change: { baseRef?: string; filesModified: string[]; diffStat?: string; patchRef?: string; patchSha256?: string };
   steps: Array<{
     stepName: string; round?: number; status: string;
     observationRef: string; artifactRefs: string[]; verifierResults?: VerifierResult[];
@@ -262,18 +268,41 @@ export interface EvidenceBundle {
   eventLogCursor?: number;
   provenance: { configHash?: string; providers: string[]; models: string[]; harnessVersion?: string };
   rollback?: RollbackRecord;
+  integrity?: { missingRefs: string[] }; // build 时校验 artifactRefs / observationRef / patchRef 存在性
 }
 ```
 
-`stableCriteria`（`hash` 的输入）= `{ assertions: [{ id, text }], verifiers, rubric, acceptancePolicy }`；
+**`stableCriteria` 是白名单构造（不是排除黑名单）**：
+
+```ts
+stableCriteria = {
+  version: "criteria/v1",
+  acceptancePolicy,
+  assertions: contract.assertions.map(({ id, text }) => ({ id, text: text.trim() })).sort(by id),
+  rubric: normalizeText(resolvedRubricText), // "@file:<path>" 取读取并解析后的文本，不是路径
+  verifiers: verifiers
+    .map(({ id, type, required, command, timeoutMs, step, rubric }) => ({ id, type, required, command, timeoutMs, step, rubric }))
+    .sort(by id),
+};
+```
 **不含** `negotiatedAssertions`（negotiation 每步会改，属运行期产物）与 `sessionId` / `negotiatedAt` /
 `lastDebateAt` / `negotiationRound` / `latestAssertionCoverage` 等运行期字段。
 `negotiatedAssertions` 记录在 `CriteriaSnapshot.negotiatedAssertions?`（仅记录，不入 hash）。
 
+**`canonicalJson(value)`**（自写，无第三方依赖）：
+- object：key 按 UTF-16 code unit 排序；`undefined` 跳过；`null` 保留；无空白（非 pretty）；
+- array：保持顺序（排序在构造 `stableCriteria` 时完成）；
+- string：`normalize("NFC")`、`\r\n` → `\n`；assertion `text` `trim()`；不改大小写；
+- number：拒绝 `NaN` / `Infinity`；
+- `hash = sha256(utf8(canonicalJson(stableCriteria))).digest("hex")`（小写 hex）。
+- `version: "criteria/v1"` 进入 hash 输入：将来规范化升级 → hash 不可比 → `criteriaSnapshotMatch: false`
+  并报告口径变更。
+
 **Snapshot 计算点**：固定在 run 开始（`seedCompletionContract` 之后、`runPipelineDAGLoop` 之前），由
 `runPipelineExecution` 调 `buildCriteriaSnapshot` 并写入 checkpoint；之后 negotiation 新增/修改的
 assertion **不回写 hash**（若 R5 要比较它们，读 bundle 里的 contract 引用，不走 hash）。
-测试：仅改时间戳 / negotiation 字段时 hash 不变；改 verifier / rubric / 初始 assertion 时 hash 变。
+测试：golden fixture（固定 hash 快照）；仅改时间戳 / `sessionId` / negotiation 字段时 hash 不变；
+改 assertion text / verifier command / rubric 文本 / acceptancePolicy 时 hash 变。
 
 ### 4.2 生成 / hash / 落盘
 
@@ -281,6 +310,12 @@ assertion **不回写 hash**（若 R5 要比较它们，读 bundle 里的 contra
   在 run 开始时计算并写入 checkpoint（`PipelineState.criteriaSnapshot` 可选字段）。
 - `buildEvidenceBundle(input)`：从 `PipelineResult` / checkpoint / trace / eventLog 汇总；**不内联
   大 diff / 全量 artifact**，只放引用（`artifactRefs` / `observationRef`，如 `stepResults.<step>.observation`）。
+- **自包含（不依赖 worktree / artifacts）**：bundle 只依赖 `~/.runoff/evidence/` 下的文件与内联标量。
+  `change.patchRef` = `~/.runoff/evidence/<runId>.patch`（在 `applyApprovedPipelineWorkspace` 的
+  `destroy()` 之前写入）并附 `change.patchSha256`；`change.baseRef` 是 git commit sha，在 run 开始时记录
+  （不要从 apply 后的 checkpoint 取——`workspace` 已置 null，字段会丢）。
+  `buildEvidenceBundle` 对所有 `artifactRefs` / `observationRef` / `patchRef` 做存在性校验，缺失写入
+  `integrity.missingRefs`（不静默）。
 - 生成时机：**所有终态 run** 都构建 bundle（approved 带 `checks` / `acceptance`；reject / failed / aborted
   带 `rollback: { status: "not_applied" }`），供 `runoff rollback <runId>` 读取。
 - Checkpoint 兼容：`criteriaSnapshot` 等新字段是 v4 数据结构上的**可选**扩展，不 bump
@@ -302,6 +337,10 @@ runoff evidence <runId> --json   # 输出 bundle JSON 到 stdout
 ### 4.3 测试（R1）
 
 - 确定性：同输入两次 `buildEvidenceBundle` → 相同 `evidenceBundleHash`。
+- `tests/unit/criteria-snapshot.test.ts`：golden fixture hash 快照；改时间戳 / `sessionId` / negotiation
+  字段 → hash 不变；改 assertion text / verifier command / rubric（`@file` 取解析后文本）→ hash 变。
+- e2e：run 结束（worktree 已 destroy）后 `runoff evidence <runId> --json` 的 `patchRef` 可读且 sha256
+  匹配；缺文件时 `integrity.missingRefs` 非空。
 - schema snapshot 测试（结构键泄漏保护）。
 - CLI e2e：mock run 后 `runoff evidence <runId> --json` 可解析，包含 `criteriaSnapshot.hash`、`checks`。
 - 脱敏：含 `sk-…` 的文本在 bundle 输出中被 redact。
@@ -405,8 +444,14 @@ export interface AcceptanceDecision {
 - `rubric` grader（R3 新交付 `src/verification/rubric-grader.ts`，`type: "rubric"`，kind `llm`）：读
   `completion.rubric` 或 verifier 级 `rubric`（`rubric: "@file:<path>"` 支持读文件），复用
   `src/orchestration/rubric-judge.ts` 的评分结构（`scoreCandidate` 的 `RubricItem` / `RubricScore`，
-  不跑 race）给单个 candidate 打分；映射：must-have 未满足 → `fail`、全部满足 → `pass`、无法解析 →
-  `inconclusive`（阈值在 R3 定稿）。
+  不跑 race）给单个 candidate 打分。**判定阈值（已定）**：
+  - 任一 `weight === 3`（must-have）项未满足 → `fail`；全部 must-have 满足 → `pass`；
+  - 无 `weight === 3` 项时：`RubricScore.score`（`Σ(weight × pass) / Σweights`）≥
+    `completion.rubricThreshold`（默认 `0.8`）→ `pass`，否则 `fail`；
+  - 解析失败 / 无评分 → `inconclusive`；未配置 rubric → `skip`（不适用）；
+  - 每项 `pass` / `weight` / `reasoning` 与总分写进 `VerifierCheck.detail`（审计用，不参与 pass/fail）。
+  测试：must-have 全过 → pass；任一 must-have 不过 → fail；无 must-have 且 score 0.75 → fail（默认 0.8）；
+  0.9 → pass；解析失败 → inconclusive；无 rubric → skip。
 - rubric 注入点：`StepPromptBuildInput` 与 `ReviewPromptInput` / `buildReviewPrompt`
   （`src/orchestration/step-strategy.ts`、`src/pipeline/prompt.ts`）新增 `rubric` 字段，由
   `completion.rubric` 填充并渲染为独立 Rubric 段；测试断言 rubric 文本出现在 review prompt 中。
@@ -459,9 +504,14 @@ export interface RollbackRecord {
 ```
 
 - 终态 run（reject / failed / aborted）→ 写 `rollback: { status: "not_applied" }` 到该 run 的 evidence bundle / checkpoint。
-- **apply 时记录**（`applyApprovedPipelineWorkspace` 成功 apply 后、`workspace.destroy()` 之前）：把 patch
-  存到 `~/.runoff/evidence/<runId>.patch`，写 `rollback: { status: "applied", baseRef, appliedPatchRef }` 与
-  `change.patchRef` / `change.filesModified`。没有这一步，`runoff rollback` 对已 apply 的 run 只能走 no-op。
+- **apply 时记录**（`applyApprovedPipelineWorkspace` 成功 apply 后、`workspace.destroy()` 之前）：把
+  `SessionWorkspace.collectPatch()` 的 buffer 写到 `~/.runoff/evidence/<runId>.patch` 并记 `patchSha256`，
+  写 `rollback: { status: "applied", baseRef, appliedPatchRef }` 与 `change.patchRef` / `change.patchSha256` /
+  `change.filesModified`。`baseRef` 用 `workspace.baseRef` 的 commit sha，在 run 开始时就记进 bundle /
+  checkpoint（apply 后 `workspace: null`，取不到）。没有这一步，`runoff rollback` 对已 apply 的 run 只能走 no-op。
+- **自包含校验**：bundle 构建时校验 `patchRef` / `artifactRefs` / `observationRef` 存在性，缺失写
+  `integrity.missingRefs`；`runoff rollback` 执行 revert 前比对 patch 的 sha256，缺失 / 不匹配 →
+  `status: "failed"` + reason，不静默当作成功。
 - `runoff rollback <runId>`（CLI，MCP 工具延后）：
   - 读 `~/.runoff/evidence/<runId>.json` 的 `rollback` 与 `change`；
   - `status === "applied"` → 通过 `workspace_manager.py` 新 action `revert` 执行
@@ -472,6 +522,9 @@ export interface RollbackRecord {
   - 任何失败 → `status: "failed"` + reason，不静默。
 - TS 侧只写 `src/verification/rollback.ts` 调用 workspace API（`src/runtime/workspace.ts` 新增
   `revertToBase` 委托 `workspace_manager.py`）。
+- 测试（e2e）：run 结束（worktree 已 destroy）后 `runoff evidence <runId> --json` 的 `patchRef` 可读且
+  sha256 匹配；`runoff rollback <runId>` 能读到 patch + baseRef 并成功 revert；缺文件 / 校验不匹配 →
+  `status: "failed"`，不静默。
 
 ---
 
@@ -549,15 +602,17 @@ export interface ReevaluationReport {
 
 ## 12. 风险、取舍与未决问题
 
-- **接入点**：run 级 verifier / acceptance 只在 `runPipelineExecution` 路径执行；直接调
-  `runPipelineDAGLoop` 的测试/调用不产生 `AcceptanceDecision`（已知范围，不在本版覆盖内）。
-  `awaiting_approval` 的 resume 在已有 `humanDecision` 时不重跑 verifier（§5.2），没有决策时重算 verifier；
-  resume 不再重跑整轮 loop。
+- **接入点**：run 级 verifier / acceptance 只在 `runPipelineExecution` 路径执行；`runPipelineDAGLoop` 标
+  `@internal`（JSDoc）+ `docs/architecture/orchestration-wiring.md` 注明，加单测锁定「直接调 loop 不产生
+  acceptance / stamp」。`awaiting_approval` 的 resume 在已有 `humanDecision` 时不重跑 verifier（§5.2），
+  没有决策时重算 verifier；resume 不再重跑整轮 loop。
 - **状态机兼容**：`acceptance.reject → finalStatus: "failed"`、`needs_human | inconclusive → "awaiting_approval"`
   复用现有状态，不改 `PipelineStatus` 枚举；`assertPipelineTransition` 允许 `running → failed` / `awaiting_approval`。
 - **LLM 费用**：`review-verdict` 复用已有 review 步输出（不额外调用模型）；`runoff reevaluate` 不产生新费用。
 - **Secret 泄漏**：`EvidenceBundle` 导出前必须 redact；测试覆盖 `sk-…` 样例。
 - **信任边界**：`completion.verifiers[].command` 是本地配置的可执行命令，信任级别同 `providers`（本地可信配置）。
 - **Checkpoint 版本**：R1 的新字段是 v4 上的可选扩展（不 bump）；R6 状态字段改名时 4 → 5，v4 只读放行。
-- **未决**：`CriteriaSnapshot.hash` 的 canonical JSON 规范化 / 断言文本 trim 细节；R3 `rubric-grader`
-  通过阈值（must-have 全满足 vs 加权分）。
+- **已定（v2.1）**：`CriteriaSnapshot.hash` 规范化（§4.1：白名单 + `criteria/v1` + `canonicalJson`）；
+  `rubric-grader` 阈值（§6.2：must-have 全满足 + 加权分默认 0.8 兜底）；`review-verdict` unstructured →
+  `skip`（§3.3）；EvidenceBundle 自包含 + `integrity.missingRefs`（§4.2 / §7）；`runPipelineDAGLoop` 边界（§3.4）。
+- **未决**：无。
