@@ -431,6 +431,10 @@ export interface PipelineState {
   pendingExecutionPlan?: { steps: Array<string | string[]>; maxRounds?: number };
   /** R1: frozen acceptance criteria for this run (criteria/v1 hash + snapshot). */
   criteriaSnapshot?: import("../verification/criteria-snapshot.js").CriteriaSnapshot;
+  /** R2: acceptance decision for the run (parked runs resume with it). */
+  acceptance?: import("../verification/acceptance.js").AcceptanceDecision;
+  /** R0/R2: run-level verifier results (persisted so resume keeps the evidence). */
+  verifierResults?: import("../verification/types.js").VerifierResult[];
 }
 
 function getCheckpointFile(sessionId: string): string {

@@ -149,7 +149,7 @@ test("runPipelineExecution rejects the run when a required hard verifier fails",
   assert.match(result.acceptance?.reasons.join(" ") ?? "", /hard verifier gate failed/);
 });
 
-test("runPipelineExecution keeps approval when only a soft verifier fails (R0 minimal)", async () => {
+test("runPipelineExecution parks a soft verifier failure at awaiting_approval (needs_human)", async () => {
   const calls: string[] = [];
   const state = makeState();
   const result = await runPipelineExecution({
@@ -167,7 +167,56 @@ test("runPipelineExecution keeps approval when only a soft verifier fails (R0 mi
     onRoundComplete: async () => {},
   });
 
+  assert.equal(result.finalStatus, "awaiting_approval");
+  assert.equal(result.acceptance?.outcome, "needs_human");
+  assert.equal(result.acceptance?.authority, "soft-veto");
+  assert.equal(state.acceptance?.outcome, "needs_human");
+});
+
+test("runPipelineExecution parks a hard inconclusive verifier at awaiting_approval", async () => {
+  const calls: string[] = [];
+  const state = makeState();
+  const result = await runPipelineExecution({
+    runtimeConfig: makeConfig([
+      { id: "slow", type: "command", command: "sleep 5", timeoutMs: 100, required: true },
+    ]),
+    stepRunner: buildStepRunner(calls) as never,
+    costTracker: new CostTracker(),
+    state,
+    pipelineSessionId: "sess-verifier-inconclusive",
+    startRound: 1,
+    maxRounds: 1,
+    reviewStepName: "review",
+    traceId: "trace-verifier-inconclusive",
+    prompt: "p",
+    workDir: process.cwd(),
+    onRoundComplete: async () => {},
+  });
+
+  assert.equal(result.finalStatus, "awaiting_approval");
+  assert.equal(result.acceptance?.outcome, "inconclusive");
+  assert.equal(result.acceptance?.authority, "hard-verifier");
+});
+
+test("runPipelineExecution treats a hard skip (syntax on a non-file change) as no acceptance input", async () => {
+  const calls: string[] = [];
+  const state = makeState();
+  const result = await runPipelineExecution({
+    runtimeConfig: makeConfig([{ id: "syntax", type: "syntax", required: true }]),
+    stepRunner: buildStepRunner(calls) as never,
+    costTracker: new CostTracker(),
+    state,
+    pipelineSessionId: "sess-verifier-skip",
+    startRound: 1,
+    maxRounds: 1,
+    reviewStepName: "review",
+    traceId: "trace-verifier-skip",
+    prompt: "p",
+    workDir: process.cwd(),
+    onRoundComplete: async () => {},
+  });
+
   assert.equal(result.finalStatus, "approved");
   assert.equal(result.acceptance?.outcome, "accept");
-  assert.equal(result.acceptance?.authority, "soft-veto");
+  assert.equal(result.acceptance?.authority, "none");
 });

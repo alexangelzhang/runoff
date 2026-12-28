@@ -56,6 +56,8 @@ export function buildPipelineCheckpointState(args: {
   completionContract?: import("../core/state.js").CompletionContract;
   pendingExecutionPlan?: PipelineState["pendingExecutionPlan"];
   criteriaSnapshot?: import("../verification/criteria-snapshot.js").CriteriaSnapshot;
+  acceptance?: import("../verification/acceptance.js").AcceptanceDecision;
+  verifierResults?: import("../verification/types.js").VerifierResult[];
 }): PipelineState {
   const {
     sessionId,
@@ -80,6 +82,8 @@ export function buildPipelineCheckpointState(args: {
     pendingExecutionPlan,
     completionContract,
     criteriaSnapshot,
+    acceptance,
+    verifierResults,
   } = args;
 
   return {
@@ -104,6 +108,8 @@ export function buildPipelineCheckpointState(args: {
     resumeReusePlan,
     ...(completionContract ? { completionContract } : {}),
     ...(criteriaSnapshot ? { criteriaSnapshot } : {}),
+    ...(acceptance ? { acceptance } : {}),
+    ...(verifierResults?.length ? { verifierResults } : {}),
     ...(pendingExecutionPlan ? { pendingExecutionPlan } : {}),
     ...(workspace
       ? {

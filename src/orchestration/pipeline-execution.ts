@@ -263,7 +263,12 @@ async function applyConfiguredVerifiersAndAcceptance(
   });
   opts.state.verifierResults = verifierResults;
   opts.state.acceptance = acceptance;
-  const finalStatus = acceptance.outcome === "reject" ? "failed" : loopResult.finalStatus;
+  const finalStatus =
+    acceptance.outcome === "reject"
+      ? "failed"
+      : acceptance.outcome === "needs_human" || acceptance.outcome === "inconclusive"
+        ? "awaiting_approval"
+        : loopResult.finalStatus;
   return { ...loopResult, finalStatus, verifierResults, acceptance };
 }
 

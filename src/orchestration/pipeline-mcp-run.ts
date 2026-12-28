@@ -7,9 +7,9 @@ import { randomUUID } from "node:crypto";
 import { loadConfig, calculateConfigHash } from "../core/config.js";
 import { forkPipelineForRun, resolveReviewStepName } from "./runtime-pipeline.js";
 import { createControlPlane } from "./control-plane.js";
-import { createPipelineCostTracker, runPipelineExecution } from "./pipeline-execution.js";
+import { createPipelineCostTracker, runPipelineExecution, type PipelineExecutionResult } from "./pipeline-execution.js";
 import { createExecutionGovernance } from "./execution-governance.js";
-import { syncRunStoreFromPipeline, realignRunStoreStatusFromCheckpoint } from "./run-control.js";
+import { syncRunStoreFromPipeline, realignRunStoreStatusFromCheckpoint, pauseRunForApproval } from "./run-control.js";
 import type { MutablePipelineRunState } from "./pipeline-runner.js";
 import {
   saveCheckpoint,
@@ -42,6 +42,8 @@ import { ensureCompletionContract } from "./completion-contract.js";
 import { appendHarnessLog } from "./harness-disk-state.js";
 import { runScopePreflight } from "./scope-preflight.js";
 import { logger } from "../core/logger.js";
+import { agentId } from "./multi-agent-types.js";
+import { isAcceptanceParkedOutcome } from "../verification/acceptance.js";
 import { buildCriteriaSnapshot } from "../verification/criteria-snapshot.js";
 import {
   buildEvidenceBundle,
@@ -301,6 +303,9 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
     raceCandidates,
     resumeReusePlan: resumedState?.resumeReusePlan,
     completionContract,
+    ...(resumedState?.criteriaSnapshot ? { criteriaSnapshot: resumedState.criteriaSnapshot } : {}),
+    ...(resumedState?.acceptance ? { acceptance: resumedState.acceptance } : {}),
+    ...(resumedState?.verifierResults ? { verifierResults: resumedState.verifierResults } : {}),
   };
 
   const checkpointSnapshot = (currentRound: number, status: PipelineStatus = "running") =>
@@ -326,6 +331,8 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
       resumeReusePlan: runState.resumeReusePlan,
       completionContract: runState.completionContract ?? completionContract,
       criteriaSnapshot: runState.criteriaSnapshot,
+      acceptance: runState.acceptance,
+      verifierResults: runState.verifierResults,
     });
 
   try {
@@ -338,7 +345,20 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
     workspace = opened.workspace;
     effectiveWorkDir = opened.effectiveWorkDir ?? workDir;
 
-    const loopResult = await runPipelineExecution({
+    // R2: an operator decision on a parked acceptance finalizes the run directly — the verifier
+    // and the DAG loop are not re-run.
+    const resumedAcceptance = resumedState?.acceptance?.humanDecision
+      ? resumedState.acceptance
+      : undefined;
+    const loopResult: PipelineExecutionResult = resumedAcceptance
+      ? {
+          finalStatus: resumedAcceptance.outcome === "accept" ? "approved" : "failed",
+          completedRounds: resumedState?.round ?? startRound,
+          endRound: resumedState?.round ?? startRound,
+          acceptance: resumedAcceptance,
+          verifierResults: resumedState?.verifierResults,
+        }
+      : await runPipelineExecution({
       runtimeConfig,
       costTracker,
       governance,
@@ -448,6 +468,27 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
       resumeToken: sessionId,
       resumeReusePlan: runState.resumeReusePlan,
     });
+
+    // R2: acceptance-parked runs need an explicit RunStore awaiting_approval + pendingApproval;
+    // syncRunStoreFromPipeline maps awaiting_approval to RunStore "paused".
+    if (
+      finalStatus === "awaiting_approval" &&
+      runState.acceptance &&
+      isAcceptanceParkedOutcome(runState.acceptance.outcome)
+    ) {
+      const parkedRun = controlPlane.runStore.load(traceId);
+      if (parkedRun) {
+        pauseRunForApproval(controlPlane.runStore, parkedRun, {
+          agentId: agentId("acceptance"),
+          action: "acceptance",
+          description: `Acceptance requires operator decision: ${
+            runState.acceptance.reasons.join("; ") || runState.acceptance.outcome
+          }`,
+          requestedAt: Date.now(),
+          phase: "action",
+        });
+      }
+    }
 
     stepResults = runState.stepResults;
     stepTraces = runState.stepTraces;

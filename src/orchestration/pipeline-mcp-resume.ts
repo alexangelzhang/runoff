@@ -16,6 +16,7 @@ import type { StepTrace } from "../observability/trace.js";
 import type { ControlPlane } from "./control-plane.js";
 import { resumePlanAfterApproval } from "./plan-control.js";
 import { resumeRunAfterApproval } from "./run-control.js";
+import { applyHumanAcceptanceDecision } from "../verification/acceptance.js";
 import { emitDeferredApprovalResolved } from "./approval-audit.js";
 import {
   cloneRaceCandidates,
@@ -142,7 +143,18 @@ export async function loadPipelineResumeState(args: {
       checkpoint.status === "awaiting_plan_approval"
         ? resumePlanAfterApproval(controlPlane.runStore, checkpoint.traceId, response)
         : resumeRunAfterApproval(controlPlane.runStore, checkpoint.traceId, response);
-    if (!updated || updated.status === "failed") {
+    const acceptanceParked =
+      checkpoint.status === "awaiting_approval" && checkpoint.acceptance !== undefined;
+    if (acceptanceParked) {
+      // R2: the operator decision resolves a parked acceptance — record humanDecision on the
+      // acceptance and let the run finalize from it (no verifier / DAG-loop re-run).
+      const humanAcceptance = applyHumanAcceptanceDecision(checkpoint.acceptance, approvalDecision);
+      resumedState = {
+        ...checkpoint,
+        status: "running",
+        ...(humanAcceptance ? { acceptance: humanAcceptance } : {}),
+      };
+    } else if (!updated || updated.status === "failed") {
       earlyResult = {
         status: "failed",
         rounds: checkpoint.round,
