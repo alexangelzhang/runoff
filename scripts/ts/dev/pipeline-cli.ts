@@ -15,9 +15,12 @@ import {
   clearConfigCache,
   loadConfigFromPath,
   validateConfig,
+  type PipelineConfig,
 } from "../../../src/core/config.js";
 import { executePipelineRun } from "../../../src/orchestration/pipeline-mcp-run.js";
-import { getEvidenceBundlePath, getPipelineHomeDir } from "../../../src/core/paths.js";
+import { getControlPlaneDir, getEvidenceBundlePath, getPipelineHomeDir } from "../../../src/core/paths.js";
+import { FileEventLog } from "../../../src/orchestration/durable-event-log.js";
+import { reevaluateRun } from "../../../src/verification/reevaluate.js";
 import {
   openInBrowser,
   startConfigEditorServer,
@@ -93,6 +96,7 @@ Usage:
   pipeline runs show <runId> [--json]
   pipeline evidence <runId> [--json] [--out <file>]
   pipeline rollback <runId>
+  pipeline reevaluate <runId> [--json] [--include-llm] [--config <path>]
   pipeline run --prompt <text> --work-dir <git-repo> [--override-commit-gate <reason>]
 
 Examples:
@@ -246,6 +250,7 @@ type CliArgs = {
   json?: boolean;
   out?: string;
   overrideCommitGate?: string;
+  includeLlm?: boolean;
   postmortem?: boolean;
   once?: boolean;
   status?: PipelineStatus;
@@ -302,6 +307,10 @@ function parseArgs(argv: string[]): CliArgs {
     positionalConsumed = 1;
   }
   if (out.command === "rollback" && argv[1] && !argv[1].startsWith("-")) {
+    out.traceId = argv[1];
+    positionalConsumed = 1;
+  }
+  if (out.command === "reevaluate" && argv[1] && !argv[1].startsWith("-")) {
     out.traceId = argv[1];
     positionalConsumed = 1;
   }
@@ -545,6 +554,7 @@ function parseArgs(argv: string[]): CliArgs {
     else if (a === "--json") out.json = true;
     else if (a === "--out") out.out = next();
     else if (a === "--override-commit-gate") out.overrideCommitGate = next();
+    else if (a === "--include-llm") out.includeLlm = true;
     else if (a === "--postmortem") out.postmortem = true;
     else if (a === "--once") out.once = true;
     else if (a === "--status") {
@@ -935,6 +945,56 @@ async function cmdRollback(args: CliArgs): Promise<void> {
   }
 }
 
+async function cmdReevaluate(args: CliArgs): Promise<void> {
+  const runId = args.traceId ?? args.runId;
+  if (!runId) {
+    console.error("Usage: runoff reevaluate <runId> [--json] [--include-llm] [--config <path>]");
+    process.exit(1);
+    return;
+  }
+  let config: PipelineConfig | undefined;
+  const configPath = args.config
+    ? resolve(args.config)
+    : existsSync(join(process.cwd(), "pipeline.config.json"))
+      ? join(process.cwd(), "pipeline.config.json")
+      : undefined;
+  if (configPath) {
+    try {
+      config = loadConfigFromPath(configPath);
+    } catch {
+      config = undefined;
+    }
+  }
+  const logPath = join(getControlPlaneDir(), "events.jsonl");
+  const eventLog = existsSync(logPath) ? new FileEventLog(logPath) : undefined;
+  try {
+    const report = await reevaluateRun({
+      runId,
+      config,
+      includeLlm: args.includeLlm === true,
+      ...(eventLog ? { eventLog } : {}),
+    });
+    if (args.json) {
+      console.log(JSON.stringify(report, null, 2));
+      return;
+    }
+    console.log(`Reevaluate ${runId}`);
+    console.log(`  criteriaSnapshotMatch: ${report.criteriaSnapshotMatch}`);
+    console.log(`  before: ${report.before.length}  after: ${report.after.length}`);
+    if (report.drift.length === 0) {
+      console.log("  drift: none");
+    } else {
+      console.log("  drift:");
+      for (const entry of report.drift) {
+        console.log(`    - ${entry.verifierId}: ${entry.before} -> ${entry.after}`);
+      }
+    }
+  } catch (err: unknown) {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  }
+}
+
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   if (args.command === "help" || args.command === "--help") {
@@ -987,6 +1047,10 @@ async function main(): Promise<void> {
   }
   if (args.command === "rollback") {
     await cmdRollback(args);
+    return;
+  }
+  if (args.command === "reevaluate") {
+    await cmdReevaluate(args);
     return;
   }
   if (args.command === "observability" && args.sub === "ui") {
