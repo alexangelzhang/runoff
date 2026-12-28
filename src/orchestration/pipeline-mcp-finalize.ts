@@ -16,6 +16,7 @@ import type { VerifierResult } from "../verification/types.js";
 import type { AcceptanceDecision } from "../verification/acceptance.js";
 import type { VerificationStamp } from "../verification/stamp.js";
 import type { VerificationFeedback } from "../verification/feedback.js";
+import type { CriteriaSnapshot } from "../verification/criteria-snapshot.js";
 
 export async function finalizePipelineRunResult(args: {
   traceId: string;
@@ -42,6 +43,8 @@ export async function finalizePipelineRunResult(args: {
   acceptance?: AcceptanceDecision;
   /** H1: latest verifier failure feedback. */
   verificationFeedback?: VerificationFeedback;
+  /** CR: frozen criteria snapshot (persisted into trace.verification for rebuild). */
+  criteriaSnapshot?: CriteriaSnapshot;
   /** R3: verification stamp for this run. */
   verificationStamp?: VerificationStamp;
 }): Promise<PipelineResult> {
@@ -67,6 +70,7 @@ export async function finalizePipelineRunResult(args: {
     verifierResults,
     acceptance,
     verificationFeedback,
+    criteriaSnapshot,
     verificationStamp,
   } = args;
 
@@ -122,12 +126,13 @@ export async function finalizePipelineRunResult(args: {
     observation: finalResult.observation,
     scopePreflight,
     resumeReusePlan,
-    ...(acceptance || verifierResults?.length || verificationStamp
+    ...(acceptance || verifierResults?.length || verificationStamp || criteriaSnapshot
       ? {
           verification: {
             ...(acceptance ? { acceptance } : {}),
             ...(verifierResults?.length ? { verifierResults } : {}),
             ...(verificationStamp ? { stamp: verificationStamp } : {}),
+            ...(criteriaSnapshot ? { criteriaSnapshot } : {}),
           },
         }
       : {}),

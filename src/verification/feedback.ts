@@ -76,7 +76,9 @@ export function collectVerificationFeedback(
       };
       if (check.detail !== undefined) item.detail = sanitizeVerifierDetail(check.detail, maxDetailChars);
       if (check.exitCode !== undefined) item.exitCode = check.exitCode;
-      if (refs.length > 0) item.evidenceRefs = refs;
+      if (refs.length > 0) {
+        item.evidenceRefs = refs.map((ref) => sanitizeVerifierDetail(ref, maxDetailChars));
+      }
       items.push(item);
     }
     if (items.length >= maxItems) break;
@@ -99,12 +101,31 @@ export function formatVerificationFeedback(feedback: VerificationFeedback): stri
   const scope = scopeBits.length > 0 ? ` (${scopeBits.join(", ")})` : "";
   const lines = [`Verification feedback${scope}: ${feedback.items.length} finding(s)`];
   for (const item of feedback.items) {
-    const label = item.checkId ? `${item.verifierId}/${item.checkId}` : item.verifierId;
+    const label = sanitizeVerifierDetail(
+      item.checkId ? `${item.verifierId}/${item.checkId}` : item.verifierId,
+      200,
+    );
     const meta: string[] = [];
     if (item.exitCode !== undefined) meta.push(`exitCode=${item.exitCode}`);
-    if (item.evidenceRefs?.length) meta.push(`refs=${item.evidenceRefs.join(",")}`);
+    if (item.evidenceRefs?.length) {
+      meta.push(`refs=${item.evidenceRefs.map((ref) => sanitizeVerifierDetail(ref, 300)).join(",")}`);
+    }
     const suffix = meta.length > 0 ? ` (${meta.join("; ")})` : "";
     lines.push(`- [${item.verdict}] ${label}: ${item.detail ?? "(no detail)"}${suffix}`);
   }
   return lines.join("\n");
+}
+
+/**
+ * H1: pick the formatted feedback for a step/round — only when it was produced for the same step
+ * in the immediately preceding round (no stale replay, no cross-step injection).
+ */
+export function selectVerificationFeedbackForStep(
+  feedback: VerificationFeedback | undefined,
+  opts: { stepName: string; round: number },
+): string | undefined {
+  if (!feedback) return undefined;
+  if (feedback.stepName !== opts.stepName) return undefined;
+  if (feedback.round === undefined || feedback.round !== opts.round - 1) return undefined;
+  return formatVerificationFeedback(feedback);
 }

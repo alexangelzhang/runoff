@@ -68,7 +68,8 @@ export function resolveRubricText(rubric: string | undefined, baseDir?: string):
     try {
       return normalizeText(readFileSync(abs, "utf8"));
     } catch {
-      return normalizeText(trimmed);
+      // CR: an unreadable @file rubric must not be hashed/graded as the literal path string.
+      return undefined;
     }
   }
   return normalizeText(rubric);
@@ -103,6 +104,8 @@ export function buildStableCriteria(input: {
   verifiers: VerifierConfigEntry[];
   rubric?: string;
   baseDir?: string;
+  /** When true, `rubric` is already resolved text (do not re-read `@file:`). */
+  rubricResolved?: boolean;
 }): StableCriteria {
   const { contract, verifiers } = input;
   const assertions = sortedById(
@@ -121,7 +124,7 @@ export function buildStableCriteria(input: {
       rubric: entry.rubric,
     })),
   );
-  const rubric = resolveRubricText(input.rubric, input.baseDir);
+  const rubric = input.rubricResolved ? input.rubric : resolveRubricText(input.rubric, input.baseDir);
   return {
     version: "criteria/v1",
     acceptancePolicy: "deterministic-first",
@@ -144,7 +147,8 @@ export function buildCriteriaSnapshot(input: {
 }): CriteriaSnapshot {
   const { contract, verifiers } = input;
   const rubric = resolveRubricText(input.rubric, input.baseDir);
-  const stable = buildStableCriteria({ contract, verifiers, rubric, baseDir: input.baseDir });
+  // Already-resolved text: never re-read a rubric whose content starts with "@file:".
+  const stable = buildStableCriteria({ contract, verifiers, rubric, baseDir: input.baseDir, rubricResolved: true });
   const hash = hashStableCriteria(stable);
   const negotiatedAssertions = contract.assertions
     .filter((row) => row.source === "negotiated")

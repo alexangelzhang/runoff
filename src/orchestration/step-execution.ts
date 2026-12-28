@@ -7,6 +7,7 @@ import {
   getProviderForStep,
   createProvider,
   resolveCandidateEarlyTermination,
+  resolveCandidateFinalize,
   type PipelineConfig,
 } from "../core/config.js";
 import { routeProvider } from "../routing/router.js";
@@ -365,7 +366,7 @@ export async function executePipelineStep(
         ? raceEntries.map((e) => e.providerName).join("+")
         : racePick.entry.providerName
       : providerNames[0];
-  const raceFinalize = config.runtime?.raceFinalize ?? "defer";
+  const raceFinalize = resolveCandidateFinalize(config) ?? "defer";
   const awaitingJudge =
     !racePick.merged &&
     providers.length > 1 &&

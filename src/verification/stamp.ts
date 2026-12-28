@@ -11,7 +11,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { getVerificationDir } from "../core/paths.js";
+import { getVerificationDir, isValidRunId } from "../core/paths.js";
 import type { PipelineStatus } from "../core/state.js";
 import type { AcceptanceAuthority, AcceptanceDecision } from "./acceptance.js";
 
@@ -162,6 +162,7 @@ export function evaluateCommitGate(input: {
 }
 
 export function getVerificationStampPath(runId: string): string {
+  if (!isValidRunId(runId)) throw new Error(`Invalid runId: ${runId}`);
   return join(getVerificationDir(), `${runId}.json`);
 }
 

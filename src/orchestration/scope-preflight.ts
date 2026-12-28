@@ -251,7 +251,10 @@ export function runScopePreflight(input: {
 
   const configuredCommandVerifier = input.config.completion?.verifiers?.find(
     (entry) =>
-      entry.type === "command" && typeof entry.command === "string" && entry.command.trim().length > 0,
+      entry.type === "command" &&
+      !entry.step &&
+      typeof entry.command === "string" &&
+      entry.command.trim().length > 0,
   );
   const verificationCommand =
     input.overrides?.verificationCommand ?? configuredCommandVerifier?.command?.trim();

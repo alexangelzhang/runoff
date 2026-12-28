@@ -67,5 +67,6 @@ runoff 侧的对策与现状：
    评测用的断言/评分细则不要写进 spec / context / knowledge。
 4. **holdout**：当前没有独立 holdout 机制（R3 设计用 `protectedPaths` 取代）；如需要"隐藏测试集"，放在
    仓库外并在 host 侧评测。
-5. 证据侧：`EvidenceBundle` 与 H2 的 `harnessSnapshot` 不包含 command 文本、绝对路径之外的秘密；
-   `detail` 已脱敏（`redactSecretsInText`）。
+5. 证据侧：H2 的 `harnessSnapshot` 不含 command 文本、路径、时间戳；`EvidenceBundle` 会整体做
+   secret 脱敏（`redactSecretsInText`），但 verifier 输出（`checks[].command`、`detail` 等）仍保留
+   —— 需要更严格时在 host 侧过滤。

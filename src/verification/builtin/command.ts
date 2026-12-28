@@ -82,11 +82,14 @@ function runShellCheck(args: {
     const timer = setTimeout(() => {
       timedOut = true;
       killTree();
+      // CR: do not wait for `close` — a detached grandchild may keep the pipes open forever.
+      settle(finish("inconclusive", `timed out after ${timeoutMs}ms`));
     }, timeoutMs);
 
     const onAbort = () => {
       aborted = true;
       killTree();
+      settle(finish("inconclusive", "aborted"));
     };
     signal?.addEventListener("abort", onAbort, { once: true });
 
@@ -156,7 +159,11 @@ export function createCommandVerifier(entry: {
   timeoutMs?: number;
 }): Verifier {
   const command = (entry.command ?? "").trim();
-  const timeoutMs = Math.min(entry.timeoutMs ?? DEFAULT_TIMEOUT_MS, MAX_TIMEOUT_MS);
+  const rawTimeoutMs = entry.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const timeoutMs =
+    Number.isFinite(rawTimeoutMs) && rawTimeoutMs > 0
+      ? Math.min(Math.max(1, rawTimeoutMs), MAX_TIMEOUT_MS)
+      : DEFAULT_TIMEOUT_MS;
   return {
     id: entry.id,
     kind: "deterministic",

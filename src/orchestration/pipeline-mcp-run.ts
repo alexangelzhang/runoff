@@ -643,6 +643,7 @@ export async function executePipelineRun(args: PipelineRunParams): Promise<Pipel
       verifierResults: runState.verifierResults,
       acceptance: runState.acceptance,
       verificationFeedback: runState.verificationFeedback,
+      criteriaSnapshot: runState.criteriaSnapshot,
       verificationStamp,
     });
 

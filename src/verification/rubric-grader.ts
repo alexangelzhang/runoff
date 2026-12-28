@@ -168,6 +168,7 @@ export function createRubricVerifier(entry: { id: string; rubric?: string }): Ve
             taskDescription: input.taskDescription ?? input.runId,
             diff,
           }),
+          signal: input.signal,
         });
       } catch (err: unknown) {
         return make(

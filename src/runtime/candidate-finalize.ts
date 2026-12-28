@@ -19,6 +19,7 @@ import { SessionWorkspace } from "./workspace.js";
 import { getPipelineMemory } from "../memory/pipeline-memory.js";
 import { runDreamifyTune } from "../dreamify/dreamify-tuner.js";
 import { buildCandidateContrast, writeCandidateContrast } from "../verification/candidate-contrast.js";
+import { getPipelineHomeDir } from "../core/paths.js";
 
 const GIT_APPLY_TIMEOUT_MS = 120_000;
 const PICKS_RETUNE_EVERY = 10;
@@ -35,11 +36,7 @@ function recordRacePickAndMaybeTune(opts: {
   providers: string[];
 }): void {
   try {
-    const home = process.env.RUNOFF_HOME ?? join(
-      (process.env.HOME ?? process.env.USERPROFILE ?? "/tmp"),
-      ".runoff",
-    );
-    const picksDir = join(home, "picks");
+    const picksDir = join(getPipelineHomeDir(), "picks");
     mkdirSync(picksDir, { recursive: true });
     const picksPath = join(picksDir, "picks.jsonl");
 

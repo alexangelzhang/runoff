@@ -181,9 +181,9 @@ Configure a step provider as an array (`"implement": [["claude-code", "opencode"
 ```
 runoff_run_pipeline(prompt: "...", workDir: "/abs/path/to/repo")
 # after awaiting_judge:
-runoff_candidate_select(sessionId: "...")
+runoff_candidate_select(traceId: "<traceId from runoff_run_pipeline>", winnerIndex: 0)
 # or:
-runoff_candidate_abort(sessionId: "...")
+runoff_candidate_abort(traceId: "<traceId from runoff_run_pipeline>", reason: "...")
 ```
 
 ---

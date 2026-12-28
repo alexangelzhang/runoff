@@ -109,6 +109,7 @@ const CLIENT_SCRIPT = `
     else delete cfg.runtime.controlPlane;
     if (raceFinalize) cfg.runtime.candidateFinalize = raceFinalize;
     else delete cfg.runtime.candidateFinalize;
+    delete cfg.runtime.raceFinalize;
     if (otelExport) cfg.runtime.otelExport = true;
     else delete cfg.runtime.otelExport;
     if (govEnabled) {

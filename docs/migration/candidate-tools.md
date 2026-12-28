@@ -30,7 +30,7 @@
 | `src/runtime/race-registry.ts` | `src/runtime/candidate-registry.ts` |
 
 - 导出符号（`executeProviderRace` / `applyRaceSession` / `RaceCandidateSnapshot` 等）**不变**，只是文件路径改名；
-- 迁移方式：改 import 路径；过渡期旧路径有 re-export shim，最终已删除（本仓库内部无外部消费方）。
+- 迁移方式：改 import 路径；旧路径在 R6 中直接删除（未随版本发布 re-export shim；本仓库内部无外部消费方）。
 
 ## 3. 配置字段改名（`pipeline.config.json`）
 
@@ -53,7 +53,7 @@
 
 - `CHECKPOINT_SCHEMA_VERSION` **4 → 5**；
 - 读到 **v4** checkpoint 时**只读放行**：加载时把旧字段映射到新字段（`pendingRaceTraceId` → `pendingCandidateTraceId`、`raceCandidates` → `candidateSnapshots`），下一次 `saveCheckpoint` 按 v5 落盘；
-- v3 及更早仍按原兼容规则处理（视为可读）；
+- v3 与 v4 均可读；v1/v2 以及未带 schemaVersion 的 checkpoint 仍被拒绝（与既有规则一致）；
 - 迁移方式：无需手工改 checkpoint —— 用新版 resume 一次即可自动升级为 v5。
 
 ## 5. 示例配置

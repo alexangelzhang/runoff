@@ -20,6 +20,7 @@ import { hasStepScopedVerifiers, runConfiguredVerifiers } from "../verification/
 import {
   collectVerificationFeedback,
   formatVerificationFeedback,
+  selectVerificationFeedbackForStep,
 } from "../verification/feedback.js";
 import { sampleBanditWinner } from "../verification/candidate-selection.js";
 import { loadPickHistory } from "../runtime/pick-history.js";
@@ -438,12 +439,10 @@ export async function runPipelineDAGLoop(
                 signal,
                 reviewStepName,
                 lastReviewFeedback: state.lastReviewFeedback,
-                verificationFeedback:
-                  state.verificationFeedback &&
-                  state.verificationFeedback.stepName === stepName &&
-                  state.verificationFeedback.round === round - 1
-                    ? formatVerificationFeedback(state.verificationFeedback)
-                    : undefined,
+                verificationFeedback: selectVerificationFeedbackForStep(state.verificationFeedback, {
+                  stepName,
+                  round,
+                }),
                 lastRetryFailure: state.lastRetryFailure,
                 agentOverride: state.pendingAgentOverrides?.[stepName],
                 costTracker,
@@ -945,6 +944,9 @@ export async function runPipelineDAGLoop(
           maxRounds,
           stepResults: state.stepResults,
           lastReviewFeedback: state.lastReviewFeedback,
+          verificationFeedback: state.verificationFeedback
+            ? formatVerificationFeedback(state.verificationFeedback)
+            : undefined,
           candidate: state.candidate,
           contractCoverage: state.completionContract?.latestAssertionCoverage,
           previousFingerprint: previousLoopFingerprint,

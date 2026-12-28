@@ -63,7 +63,15 @@ export function getEvidenceDir(): string {
   return join(getPipelineHomeDir(), "evidence");
 }
 
+const RUN_ID_RE = /^[A-Za-z0-9._-]{1,128}$/;
+
+/** Guard file-name interpolation of a run/trace id against path traversal. */
+export function isValidRunId(runId: string): boolean {
+  return RUN_ID_RE.test(runId) && !runId.includes("..");
+}
+
 export function getEvidenceBundlePath(runId: string): string {
+  if (!isValidRunId(runId)) throw new Error(`Invalid runId: ${runId}`);
   return join(getEvidenceDir(), `${runId}.json`);
 }
 

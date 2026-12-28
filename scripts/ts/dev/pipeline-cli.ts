@@ -962,7 +962,14 @@ async function cmdReevaluate(args: CliArgs): Promise<void> {
   if (configPath) {
     try {
       config = loadConfigFromPath(configPath);
-    } catch {
+    } catch (err: unknown) {
+      if (args.config) {
+        console.error(
+          `Failed to load config ${configPath}: ${err instanceof Error ? err.message : String(err)}`,
+        );
+        process.exit(1);
+        return;
+      }
       config = undefined;
     }
   }

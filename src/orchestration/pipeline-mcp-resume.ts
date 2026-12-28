@@ -163,8 +163,33 @@ export async function loadPipelineResumeState(args: {
         ...(humanAcceptance ? { acceptance: humanAcceptance } : {}),
       };
     } else if (gateParked) {
-      // R3: resuming a commit-gate-blocked run re-evaluates the gate (no loop / verifier re-run).
-      resumedState = { ...checkpoint, status: "running" };
+      if (approvalDecision === "reject") {
+        // CR P1: a rejected commit-gate resume must fail — never re-enter as running/approved.
+        earlyResult = {
+          status: "failed",
+          rounds: checkpoint.round,
+          totalDurationMs: Date.now() - startTime,
+          totalCostUSD: 0,
+          checkpointFile: originalSessionId,
+          traceId: checkpoint.traceId,
+          stepResults: checkpoint.stepResults,
+          usage: { promptTokens: 0, completionTokens: 0 },
+          costBreakdown: {},
+          error: approvalReason ?? "rejected by operator",
+        };
+        earlyResult.observation = buildPipelineObservation({
+          status: earlyResult.status,
+          traceId: earlyResult.traceId,
+          checkpointFile: earlyResult.checkpointFile,
+          stepResults: earlyResult.stepResults,
+          rounds: earlyResult.rounds,
+          totalDurationMs: earlyResult.totalDurationMs,
+          error: earlyResult.error,
+        });
+      } else {
+        // R3: resuming a commit-gate-blocked run re-evaluates the gate (no loop / verifier re-run).
+        resumedState = { ...checkpoint, status: "running" };
+      }
     } else if (!updated || updated.status === "failed") {
       earlyResult = {
         status: "failed",

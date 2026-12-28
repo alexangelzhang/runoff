@@ -1,16 +1,23 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import {
   collectVerificationFeedback,
   formatVerificationFeedback,
   sanitizeVerifierDetail,
+  selectVerificationFeedbackForStep,
 } from "../../src/verification/feedback.ts";
 import type { VerifierResult } from "../../src/verification/types.ts";
 import { buildGeneratePrompt } from "../../src/pipeline/prompt.ts";
 import { computeLoopFingerprint } from "../../src/orchestration/loop-control.ts";
 import { buildPipelineObservation } from "../../src/orchestration/observation.ts";
 import { detectSuppliedPromptInputs } from "../../src/orchestration/context-contract.ts";
+import { buildPipelineCheckpointState } from "../../src/orchestration/pipeline-mcp-checkpoint.ts";
+import { buildResumeMetadata, loadCheckpoint, saveCheckpoint } from "../../src/core/state.ts";
+import { emptyCandidate } from "../../src/core/candidate.ts";
 
 function failResult(overrides: Partial<VerifierResult> = {}): VerifierResult {
   return {
@@ -192,4 +199,72 @@ test("buildPipelineObservation exposes verificationFeedback and an evidence line
   const without = buildPipelineObservation({ status: "failed", traceId: "trace-fb", stepResults: {} });
   assert.equal(without.verificationFeedback, undefined);
   assert.ok(!without.evidence.some((line) => line.startsWith("verificationFeedback=")));
+});
+
+test("selectVerificationFeedbackForStep injects only same-step previous-round feedback", () => {
+  const feedback = collectVerificationFeedback([failResult()], { round: 2, stepName: "implement" });
+  assert.ok(feedback);
+  assert.match(
+    selectVerificationFeedbackForStep(feedback, { stepName: "implement", round: 3 }) ?? "",
+    /^Verification feedback \(round 2, step implement\)/,
+  );
+  // other step / same round / stale round → no injection
+  assert.equal(selectVerificationFeedbackForStep(feedback, { stepName: "review", round: 3 }), undefined);
+  assert.equal(selectVerificationFeedbackForStep(feedback, { stepName: "implement", round: 2 }), undefined);
+  assert.equal(selectVerificationFeedbackForStep(feedback, { stepName: "implement", round: 4 }), undefined);
+  assert.equal(selectVerificationFeedbackForStep(undefined, { stepName: "implement", round: 3 }), undefined);
+
+  // feedback without round (run-level) never injects into a step prompt
+  const noRound = collectVerificationFeedback([failResult()], { stepName: "implement" });
+  assert.equal(selectVerificationFeedbackForStep(noRound, { stepName: "implement", round: 3 }), undefined);
+  const runLevel = collectVerificationFeedback([failResult()], { round: 2 });
+  assert.equal(selectVerificationFeedbackForStep(runLevel, { stepName: "implement", round: 3 }), undefined);
+});
+
+test("verificationFeedback round-trips through the checkpoint", async () => {
+  const prev = process.env.RUNOFF_HOME;
+  const home = mkdtempSync(join(tmpdir(), "runoff-feedback-ckpt-"));
+  process.env.RUNOFF_HOME = home;
+  try {
+    const feedback = collectVerificationFeedback([failResult()], { round: 1, stepName: "implement" });
+    assert.ok(feedback);
+    const resumeMetadata = buildResumeMetadata({
+      mode: "pipeline",
+      prompt: "p",
+      language: "typescript",
+      context: "",
+      workDir: "/tmp/project",
+      acceptanceCriteria: [],
+      verifyResults: "",
+      configHash: "cfg-hash",
+    });
+    const baseArgs = {
+      sessionId: "session-fb",
+      prompt: "p",
+      currentRound: 2,
+      maxRounds: 3,
+      resumeMetadata,
+      traceId: "trace-fb",
+      candidate: emptyCandidate(),
+      lastReviewFeedback: "",
+      approved: false,
+      stepResults: {},
+      stepTraces: [],
+      globalKnowledge: {},
+      runtimePipeline: { generate: ["mock"] },
+    };
+
+    const withFeedback = buildPipelineCheckpointState({ ...baseArgs, verificationFeedback: feedback });
+    assert.deepEqual(withFeedback.verificationFeedback, feedback);
+    await saveCheckpoint("session-fb", withFeedback);
+    const loaded = await loadCheckpoint("session-fb");
+    assert.deepEqual(loaded?.verificationFeedback, feedback);
+
+    const without = buildPipelineCheckpointState(baseArgs);
+    assert.equal(without.verificationFeedback, undefined);
+  } finally {
+    if (prev === undefined) delete process.env.RUNOFF_HOME;
+    else process.env.RUNOFF_HOME = prev;
+    rmSync(home, { recursive: true, force: true });
+  }
 });

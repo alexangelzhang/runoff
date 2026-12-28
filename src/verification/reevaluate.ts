@@ -80,7 +80,12 @@ function computeCriteriaSnapshotMatch(bundle: EvidenceBundle, config?: PipelineC
   const snapshot = bundle.criteriaSnapshot;
   const verifiers = config ? (config.completion?.verifiers ?? []) : snapshot.verifiers;
   const rubric = config ? config.completion?.rubric : snapshot.rubric;
-  const current = buildCriteriaSnapshot({ contract: snapshot.contract, verifiers, rubric });
+  const current = buildCriteriaSnapshot({
+    contract: snapshot.contract,
+    verifiers,
+    rubric,
+    baseDir: bundle.change.repoRoot,
+  });
   return current.hash === snapshot.hash;
 }
 

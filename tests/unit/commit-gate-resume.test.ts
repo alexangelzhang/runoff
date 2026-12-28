@@ -98,3 +98,37 @@ test("commit gate re-entry: resume blocked once more, then bypassed on the next 
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("commit gate re-entry: a rejected resume fails and never approves the run", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "commit-gate-reject-"));
+  const oldCwd = process.cwd();
+  const oldHome = process.env.RUNOFF_HOME;
+  try {
+    writeFileSync(join(dir, "pipeline.config.json"), JSON.stringify(CONFIG));
+    process.env.RUNOFF_HOME = join(dir, "home");
+    process.chdir(dir);
+    clearConfigCache();
+
+    const sessionId = "sess-gate-reject";
+    const traceId = "trace-gate-reject";
+    await seedGateCheckpoint(dir, sessionId, traceId);
+
+    const rejected = await executePipelineRun({
+      prompt: "p",
+      sessionId,
+      approvalDecision: "reject",
+      approvalReason: "not ready",
+    });
+    assert.equal(rejected.status, "failed");
+    assert.match(rejected.error ?? "", /not ready|rejected/);
+
+    const checkpoint = await loadCheckpoint(sessionId);
+    assert.notEqual(checkpoint?.status, "approved");
+  } finally {
+    process.chdir(oldCwd);
+    clearConfigCache();
+    if (oldHome !== undefined) process.env.RUNOFF_HOME = oldHome;
+    else delete process.env.RUNOFF_HOME;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

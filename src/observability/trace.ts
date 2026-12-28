@@ -138,6 +138,8 @@ export interface PipelineTrace {
     acceptance?: import("../verification/acceptance.js").AcceptanceDecision;
     verifierResults?: import("../verification/types.js").VerifierResult[];
     stamp?: import("../verification/stamp.js").VerificationStamp;
+    /** CR: frozen criteria snapshot so a trace-rebuilt evidence bundle keeps the real yardstick. */
+    criteriaSnapshot?: import("../verification/criteria-snapshot.js").CriteriaSnapshot;
   };
 }
 

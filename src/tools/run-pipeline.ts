@@ -61,6 +61,10 @@ export function register(server: McpServer) {
         .optional()
         .describe("Required when resuming a checkpoint in awaiting_approval status"),
       approvalReason: z.string().optional().describe("Reason when approvalDecision is reject"),
+      overrideCommitGate: z
+        .string()
+        .optional()
+        .describe("Explicit reason required to override a failed verification stamp at the commit gate"),
     },
     async (toolArgs) => {
       try {

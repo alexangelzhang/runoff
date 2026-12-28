@@ -10,7 +10,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { getEvidenceBundlePath, getEvidenceDir } from "../core/paths.js";
+import { getEvidenceBundlePath, getEvidenceDir, isValidRunId } from "../core/paths.js";
 import type { StepResult } from "../core/state.js";
 import { redactSecretsInText } from "../orchestration/guardrail-scan.js";
 import type { PipelineTrace } from "../observability/trace.js";
@@ -204,9 +204,14 @@ export function loadEvidenceBundle(runId: string): EvidenceBundle | null {
  * Returns null when the trace has no completion contract to rebuild the criteria snapshot from.
  */
 export function rebuildEvidenceBundleFromTrace(trace: PipelineTrace): EvidenceBundle | null {
-  const contract = trace.observation?.completionContract;
-  if (!contract) return null;
-  const criteriaSnapshot = buildCriteriaSnapshot({ contract, verifiers: [] });
+  const criteriaSnapshot =
+    trace.verification?.criteriaSnapshot ??
+    (() => {
+      const contract = trace.observation?.completionContract;
+      if (!contract) return null;
+      return buildCriteriaSnapshot({ contract, verifiers: [] });
+    })();
+  if (!criteriaSnapshot) return null;
   const steps: EvidenceBundleStep[] = trace.steps.map((step, index) => ({
     stepName: step.name,
     round: step.round,
@@ -242,6 +247,7 @@ export function rebuildEvidenceBundleFromTrace(trace: PipelineTrace): EvidenceBu
 
 /** Stable path of the recorded patch for a run (`~/.runoff/evidence/<runId>.patch`). */
 export function getEvidencePatchPath(runId: string): string {
+  if (!isValidRunId(runId)) throw new Error(`Invalid runId: ${runId}`);
   return join(getEvidenceDir(), `${runId}.patch`);
 }
 
